@@ -364,10 +364,10 @@ flowchart LR
 {
   "from": "2026-11-06",
   "to": "2026-12-05",
-  "totals": { "water": 5, "fertilize": 1 },
+  "totals": { "water": 3, "fertilize": 0 },
   "plants": [
-    { "plantId": 1, "plantName": "Монстера", "water": 2, "fertilize": 1 },
-    { "plantId": 2, "plantName": "Фікус", "water": 2, "fertilize": 0 },
+    { "plantId": 1, "plantName": "Монстера", "water": 1, "fertilize": 0 },
+    { "plantId": 2, "plantName": "Фікус", "water": 1, "fertilize": 0 },
     { "plantId": 3, "plantName": "Кактус", "water": 1, "fertilize": 0 },
     { "plantId": 4, "plantName": "Пеперомія", "water": 0, "fertilize": 0 }
   ],
