@@ -7,6 +7,11 @@ import { createAuthHook } from "./modules/users/users.hook.js";
 import { createPlantsRepository } from "./modules/plants/plants.repository.js";
 import { createPlantsService } from "./modules/plants/plants.service.js";
 import { plantsRoutes } from "./modules/plants/plants.routes.js";
+import { createCareRepository } from "./modules/care/care.repository.js";
+import { createCareService } from "./modules/care/care.service.js";
+import { careRoutes } from "./modules/care/care.routes.js";
+import { createOverviewService } from "./modules/overview/overview.service.js";
+import { overviewRoutes } from "./modules/overview/overview.routes.js";
 
 function handleError(error, request, reply) {
   if (error instanceof NotFoundError) {
@@ -31,6 +36,11 @@ export function buildApp({ version, logger = false }) {
   const plantsService = createPlantsService({
     plantsRepository: createPlantsRepository(),
   });
+  const careService = createCareService({
+    careRepository: createCareRepository(),
+    plantsService,
+  });
+  const overviewService = createOverviewService({ plantsService, careService });
 
   const app = Fastify({ logger });
   app.setErrorHandler(handleError);
@@ -41,6 +51,8 @@ export function buildApp({ version, logger = false }) {
     api.decorateRequest("user", null);
     api.addHook("onRequest", createAuthHook({ usersService }));
     plantsRoutes(api, { plantsService });
+    careRoutes(api, { careService });
+    overviewRoutes(api, { overviewService });
   });
 
   return app;
