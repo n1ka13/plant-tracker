@@ -10,5 +10,5 @@ function readVersion() {
 
 export const config = {
   port: Number(process.env.PORT ?? 3000),
-  version: readVersion(),
+  version: process.env.APP_VERSION ?? readVersion(),
 };

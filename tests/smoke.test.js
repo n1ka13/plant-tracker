@@ -21,10 +21,12 @@ describe("smoke", () => {
     expect(await response.json()).toEqual({ status: "ok" });
   });
 
-  it("GET /version returns current commit sha", async () => {
-    const sha = execSync("git rev-parse --short HEAD").toString().trim();
+  it("GET /version returns APP_VERSION or current commit sha", async () => {
+    const expected =
+      process.env.APP_VERSION ??
+      execSync("git rev-parse --short HEAD").toString().trim();
     const response = await fetch(`${baseUrl}/version`);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ version: sha });
+    expect(await response.json()).toEqual({ version: expected });
   });
 });
