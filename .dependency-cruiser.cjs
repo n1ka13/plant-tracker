@@ -42,9 +42,21 @@ module.exports = {
       from: { path: "\\.repository\\.js$" },
       to: { path: "\\.(routes|hook|service)\\.js$|node_modules/fastify" },
     },
+    {
+      name: "only-db-imports-prisma-and-pg",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/(db|generated)/" },
+      to: { path: "^src/generated/|node_modules/(@prisma|pg)/" },
+    },
+    {
+      name: "only-server-imports-db",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/(server\\.js|db/)" },
+      to: { path: "^src/db/" },
+    },
   ],
   options: {
-    doNotFollow: { path: "node_modules" },
+    doNotFollow: { path: "node_modules|^src/generated/" },
     moduleSystems: ["es6"],
   },
 };
