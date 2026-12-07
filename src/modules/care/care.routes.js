@@ -36,7 +36,6 @@ export function careRoutes(app, { careService }) {
     { schema: addSchema },
     async (request, reply) => {
       const { event, created } = await careService.add(
-        request.user.id,
         request.params.plantId,
         request.body,
       );
@@ -48,7 +47,7 @@ export function careRoutes(app, { careService }) {
     "/plants/:plantId/care",
     { schema: { params: plantParams } },
     async (request) => {
-      return careService.listForPlant(request.user.id, request.params.plantId);
+      return careService.listForPlant(request.params.plantId);
     },
   );
 
@@ -56,11 +55,7 @@ export function careRoutes(app, { careService }) {
     "/plants/:plantId/care/:eventId",
     { schema: { params: eventParams } },
     async (request, reply) => {
-      await careService.remove(
-        request.user.id,
-        request.params.plantId,
-        request.params.eventId,
-      );
+      await careService.remove(request.params.plantId, request.params.eventId);
       return reply.code(204).send();
     },
   );

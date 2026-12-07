@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import Fastify, { LogController } from "fastify";
 import { runWithContext } from "./shared/context.js";
-import { NotFoundError, ValidationError } from "./shared/errors.js";
+import {
+  DatabaseUnavailableError,
+  NotFoundError,
+  ValidationError,
+} from "./shared/errors.js";
 import { systemRoutes } from "./modules/system/system.routes.js";
 import { createUsersRepository } from "./modules/users/users.repository.js";
 import { createUsersService } from "./modules/users/users.service.js";
@@ -42,18 +46,35 @@ function handleError(error, request, reply) {
       .send({ statusCode: 400, error: "Bad Request", message: error.message });
   }
 
-  return reply.send(error);
+  if (error instanceof DatabaseUnavailableError) {
+    return reply.code(503).send({
+      statusCode: 503,
+      error: "Service Unavailable",
+      message: error.message,
+    });
+  }
+
+  if (error.statusCode && error.statusCode < 500) {
+    return reply.send(error);
+  }
+
+  request.log.error({ err: error }, "unhandled error");
+  return reply.code(500).send({
+    statusCode: 500,
+    error: "Internal Server Error",
+    message: "Internal Server Error",
+  });
 }
 
-export function buildApp({ version, loggers }) {
+export function buildApp({ version, loggers, db }) {
   const usersService = createUsersService({
-    usersRepository: createUsersRepository(),
+    usersRepository: createUsersRepository({ db }),
   });
   const plantsService = createPlantsService({
-    plantsRepository: createPlantsRepository(),
+    plantsRepository: createPlantsRepository({ db }),
   });
   const careService = createCareService({
-    careRepository: createCareRepository(),
+    careRepository: createCareRepository({ db }),
     plantsService,
   });
   const overviewService = createOverviewService({ plantsService, careService });

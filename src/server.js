@@ -6,8 +6,8 @@ import { createLoggers } from "./shared/logger.js";
 
 const loggers = createLoggers();
 const { logger } = loggers.startup;
-const app = buildApp({ version: config.version, loggers });
 const db = createDatabase(config.databaseUrl);
+const app = buildApp({ version: config.version, loggers, db });
 
 async function start() {
   try {

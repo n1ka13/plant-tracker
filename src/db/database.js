@@ -2,10 +2,35 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/index.js";
 import { getLogger } from "../shared/context.js";
+import { DatabaseUnavailableError } from "../shared/errors.js";
 
 const connectionTimeoutMs = 5000;
 const connectAttempts = 5;
 const retryDelayMs = 1000;
+
+const unavailableCodes = new Set([
+  "P1001",
+  "P1002",
+  "P1008",
+  "P1017",
+  "P2024",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+]);
+const unavailableKinds = new Set([
+  "DatabaseNotReachable",
+  "ConnectionClosed",
+  "SocketTimeout",
+]);
+
+function isUnavailable(error) {
+  return (
+    unavailableCodes.has(error.code) ||
+    unavailableKinds.has(error.meta?.driverAdapterError?.cause?.kind) ||
+    /connection timeout|connection terminated/i.test(error.message)
+  );
+}
 
 function countRows(result) {
   if (Array.isArray(result)) {
@@ -43,7 +68,9 @@ const queryLogging = {
           { model, operation, durationMs, err: error },
           "db query failed",
         );
-        throw error;
+        throw isUnavailable(error)
+          ? new DatabaseUnavailableError({ cause: error })
+          : error;
       }
     },
   },

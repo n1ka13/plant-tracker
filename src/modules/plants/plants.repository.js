@@ -1,34 +1,41 @@
-export function createPlantsRepository() {
-  const plants = [];
-  let nextId = 1;
+import { NotFoundError } from "../../shared/errors.js";
 
+function plantNotFound(error) {
+  if (error.code === "P2025") {
+    return new NotFoundError("Plant not found");
+  }
+
+  return error;
+}
+
+export function createPlantsRepository({ db }) {
   return {
     async create(data) {
-      const plant = { id: nextId++, ...data, createdAt: new Date() };
-      plants.push(plant);
-      return { ...plant };
+      return db.plant.create({ data });
     },
 
     async findByUser(userId) {
-      return plants
-        .filter((plant) => plant.userId === userId)
-        .map((plant) => ({ ...plant }));
+      return db.plant.findMany({ where: { userId }, orderBy: { id: "asc" } });
     },
 
     async findById(id) {
-      const plant = plants.find((item) => item.id === id);
-      return plant ? { ...plant } : null;
+      return db.plant.findUnique({ where: { id } });
     },
 
     async update(id, data) {
-      const plant = plants.find((item) => item.id === id);
-      Object.assign(plant, data);
-      return { ...plant };
+      try {
+        return await db.plant.update({ where: { id }, data });
+      } catch (error) {
+        throw plantNotFound(error);
+      }
     },
 
     async delete(id) {
-      const index = plants.findIndex((item) => item.id === id);
-      plants.splice(index, 1);
+      try {
+        await db.plant.delete({ where: { id } });
+      } catch (error) {
+        throw plantNotFound(error);
+      }
     },
   };
 }

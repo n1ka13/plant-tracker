@@ -17,3 +17,7 @@ export function getLogger() {
 export function setContextUser(user) {
   storage.getStore().user = user;
 }
+
+export function getUser() {
+  return storage.getStore().user;
+}
