@@ -21,10 +21,6 @@ export function createCareService({ careRepository, plantsService }) {
       return careRepository.findByPlant(plantId);
     },
 
-    async listForPlants(plantIds) {
-      return careRepository.findByPlants(plantIds);
-    },
-
     async remove(plantId, eventId) {
       await plantsService.getById(plantId);
 

@@ -1,3 +1,4 @@
+import { getUser } from "../../shared/context.js";
 import {
   addDays,
   daysBetween,
@@ -12,15 +13,11 @@ const careTypes = [
 
 const statsPeriodDays = 30;
 
-function lastCareDate(events, plantId, type) {
-  const dates = events
-    .filter((event) => event.plantId === plantId && event.type === type)
-    .map((event) => event.date)
-    .sort();
-  return dates.length > 0 ? dates[dates.length - 1] : null;
+function findFor(items, plantId, type) {
+  return items.find((item) => item.plantId === plantId && item.type === type);
 }
 
-function dueItems(plants, events) {
+function dueItems(plants, lastDates) {
   const items = [];
 
   for (const plant of plants) {
@@ -31,7 +28,7 @@ function dueItems(plants, events) {
         continue;
       }
 
-      const lastDate = lastCareDate(events, plant.id, type);
+      const lastDate = findFor(lastDates, plant.id, type)?.date;
       const dueDate = lastDate
         ? addDays(lastDate, interval)
         : toKyivDate(plant.createdAt);
@@ -47,39 +44,24 @@ function byDueDate(a, b) {
   return a.dueDate.localeCompare(b.dueDate) || a.plantId - b.plantId;
 }
 
-function countEvents(events, plantId, type) {
-  return events.filter(
-    (event) => event.plantId === plantId && event.type === type,
-  ).length;
+function overdueItems(items, today) {
+  return items
+    .filter((item) => item.dueDate < today)
+    .sort(byDueDate)
+    .map((item) => ({
+      ...item,
+      daysOverdue: daysBetween(item.dueDate, today),
+    }));
 }
 
-export function createOverviewService({ plantsService, careService }) {
-  async function load() {
-    const plants = await plantsService.list();
-    const events = [];
-
-    for (const plant of plants) {
-      events.push(...(await careService.listForPlant(plant.id)));
-    }
-
-    return { plants, events };
-  }
-
-  function overdueItems(items, today) {
-    return items
-      .filter((item) => item.dueDate < today)
-      .sort(byDueDate)
-      .map((item) => ({
-        ...item,
-        daysOverdue: daysBetween(item.dueDate, today),
-      }));
-  }
-
+export function createOverviewService({ overviewRepository }) {
   return {
-    async today(userId) {
+    async today() {
       const today = todayInKyiv();
-      const { plants, events } = await load(userId);
-      const items = dueItems(plants, events);
+      const { plants, lastDates } = await overviewRepository.loadDue(
+        getUser().id,
+      );
+      const items = dueItems(plants, lastDates);
 
       return {
         date: today,
@@ -88,23 +70,24 @@ export function createOverviewService({ plantsService, careService }) {
       };
     },
 
-    async stats(userId) {
+    async stats() {
       const today = todayInKyiv();
       const from = addDays(today, -(statsPeriodDays - 1));
-      const { plants, events } = await load(userId);
-      const periodEvents = events.filter(
-        (event) => event.date >= from && event.date <= today,
+      const { plants, lastDates, counts } = await overviewRepository.loadStats(
+        getUser().id,
+        from,
+        today,
       );
 
       const perPlant = plants.map((plant) => ({
         plantId: plant.id,
         plantName: plant.name,
-        water: countEvents(periodEvents, plant.id, "water"),
-        fertilize: countEvents(periodEvents, plant.id, "fertilize"),
+        water: findFor(counts, plant.id, "water")?.count ?? 0,
+        fertilize: findFor(counts, plant.id, "fertilize")?.count ?? 0,
       }));
 
       const overduePlantIds = new Set(
-        overdueItems(dueItems(plants, events), today).map(
+        overdueItems(dueItems(plants, lastDates), today).map(
           (item) => item.plantId,
         ),
       );

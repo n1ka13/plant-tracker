@@ -16,6 +16,7 @@ import { plantsRoutes } from "./modules/plants/plants.routes.js";
 import { createCareRepository } from "./modules/care/care.repository.js";
 import { createCareService } from "./modules/care/care.service.js";
 import { careRoutes } from "./modules/care/care.routes.js";
+import { createOverviewRepository } from "./modules/overview/overview.repository.js";
 import { createOverviewService } from "./modules/overview/overview.service.js";
 import { overviewRoutes } from "./modules/overview/overview.routes.js";
 
@@ -77,7 +78,9 @@ export function buildApp({ version, loggers, db }) {
     careRepository: createCareRepository({ db }),
     plantsService,
   });
-  const overviewService = createOverviewService({ plantsService, careService });
+  const overviewService = createOverviewService({
+    overviewRepository: createOverviewRepository({ db }),
+  });
 
   const app = Fastify({
     loggerInstance: loggers.startup.logger,
@@ -93,7 +96,6 @@ export function buildApp({ version, loggers, db }) {
   systemRoutes(app, { version });
 
   app.register(async (api) => {
-    api.decorateRequest("user", null);
     api.addHook("onRequest", createAuthHook({ usersService }));
     plantsRoutes(api, { plantsService });
     careRoutes(api, { careService });

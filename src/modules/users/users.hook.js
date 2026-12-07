@@ -19,8 +19,6 @@ export function createAuthHook({ usersService }) {
     if (!user) {
       return unauthorized(reply, "Unknown user");
     }
-
-    request.user = user;
     setContextUser(user);
   };
 }

@@ -44,14 +44,6 @@ export function createCareRepository({ db }) {
       return rows.map(toEvent);
     },
 
-    async findByPlants(plantIds) {
-      const rows = await db.careEvent.findMany({
-        where: { plantId: { in: plantIds } },
-        orderBy: newestFirst,
-      });
-      return rows.map(toEvent);
-    },
-
     async deleteFromPlant(plantId, eventId) {
       const { count } = await db.careEvent.deleteMany({
         where: { id: eventId, plantId },
