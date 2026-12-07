@@ -54,11 +54,14 @@ function countEvents(events, plantId, type) {
 }
 
 export function createOverviewService({ plantsService, careService }) {
-  async function load(userId) {
-    const plants = await plantsService.list(userId);
-    const events = await careService.listForPlants(
-      plants.map((plant) => plant.id),
-    );
+  async function load() {
+    const plants = await plantsService.list();
+    const events = [];
+
+    for (const plant of plants) {
+      events.push(...(await careService.listForPlant(plant.id)));
+    }
+
     return { plants, events };
   }
 
