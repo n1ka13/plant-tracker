@@ -14,6 +14,7 @@ const unavailableCodes = new Set([
   "P1008",
   "P1017",
   "P2024",
+  "P2028",
   "ECONNREFUSED",
   "ECONNRESET",
   "ETIMEDOUT",
@@ -30,6 +31,12 @@ function isUnavailable(error) {
     unavailableKinds.has(error.meta?.driverAdapterError?.cause?.kind) ||
     /connection timeout|connection terminated/i.test(error.message)
   );
+}
+
+function toDatabaseError(error) {
+  return isUnavailable(error)
+    ? new DatabaseUnavailableError({ cause: error })
+    : error;
 }
 
 function countRows(result) {
@@ -68,9 +75,7 @@ const queryLogging = {
           { model, operation, durationMs, err: error },
           "db query failed",
         );
-        throw isUnavailable(error)
-          ? new DatabaseUnavailableError({ cause: error })
-          : error;
+        throw toDatabaseError(error);
       }
     },
   },
@@ -81,7 +86,23 @@ export function createDatabase(databaseUrl) {
     connectionString: databaseUrl,
     connectionTimeoutMillis: connectionTimeoutMs,
   });
-  return new PrismaClient({ adapter }).$extends(queryLogging);
+  const client = new PrismaClient({ adapter }).$extends(queryLogging);
+
+  async function transaction(callback, options) {
+    try {
+      return await client.$transaction(callback, options);
+    } catch (error) {
+      if (!(error instanceof DatabaseUnavailableError)) {
+        getLogger()?.error({ err: error }, "db transaction failed");
+      }
+      throw toDatabaseError(error);
+    }
+  }
+
+  return new Proxy(client, {
+    get: (target, property) =>
+      property === "$transaction" ? transaction : Reflect.get(target, property),
+  });
 }
 
 export async function connectDatabase(db) {
