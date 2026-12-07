@@ -1,3 +1,5 @@
+import { setContextUser } from "../../shared/context.js";
+
 function unauthorized(reply, message) {
   return reply
     .code(401)
@@ -19,5 +21,6 @@ export function createAuthHook({ usersService }) {
     }
 
     request.user = user;
+    setContextUser(user);
   };
 }

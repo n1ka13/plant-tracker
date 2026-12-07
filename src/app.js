@@ -1,4 +1,6 @@
-import Fastify from "fastify";
+import { randomUUID } from "node:crypto";
+import Fastify, { LogController } from "fastify";
+import { runWithContext } from "./shared/context.js";
 import { NotFoundError, ValidationError } from "./shared/errors.js";
 import { systemRoutes } from "./modules/system/system.routes.js";
 import { createUsersRepository } from "./modules/users/users.repository.js";
@@ -12,6 +14,20 @@ import { createCareService } from "./modules/care/care.service.js";
 import { careRoutes } from "./modules/care/care.routes.js";
 import { createOverviewService } from "./modules/overview/overview.service.js";
 import { overviewRoutes } from "./modules/overview/overview.routes.js";
+
+const requestIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
+
+function generateRequestId(request) {
+  const header = request.headers["x-request-id"];
+  return typeof header === "string" && requestIdPattern.test(header)
+    ? header
+    : randomUUID();
+}
+
+function startRequestContext(request, reply, done) {
+  reply.header("x-request-id", request.id);
+  runWithContext({ bpId: request.id, logger: request.log, user: null }, done);
+}
 
 function handleError(error, request, reply) {
   if (error instanceof NotFoundError) {
@@ -29,7 +45,7 @@ function handleError(error, request, reply) {
   return reply.send(error);
 }
 
-export function buildApp({ version, logger = false }) {
+export function buildApp({ version, loggers }) {
   const usersService = createUsersService({
     usersRepository: createUsersRepository(),
   });
@@ -42,7 +58,15 @@ export function buildApp({ version, logger = false }) {
   });
   const overviewService = createOverviewService({ plantsService, careService });
 
-  const app = Fastify({ logger });
+  const app = Fastify({
+    loggerInstance: loggers.startup.logger,
+    childLoggerFactory: (logger, bindings, options) =>
+      loggers.root.child(bindings, options),
+    genReqId: generateRequestId,
+    requestIdHeader: false,
+    logController: new LogController({ requestIdLogLabel: "bpId" }),
+  });
+  app.addHook("onRequest", startRequestContext);
   app.setErrorHandler(handleError);
 
   systemRoutes(app, { version });
