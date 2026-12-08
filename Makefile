@@ -1,4 +1,4 @@
-.PHONY: check run build audit
+.PHONY: check run build audit db-up migrate seed
 
 check:
 	npm run format:check
@@ -15,3 +15,12 @@ build:
 audit:
 	npm run audit:unused
 	npm run audit:modules
+
+db-up:
+	docker compose up -d --wait
+
+migrate:
+	npx prisma migrate dev
+
+seed:
+	npx prisma db seed

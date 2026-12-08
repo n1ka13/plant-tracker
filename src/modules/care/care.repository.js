@@ -1,41 +1,54 @@
-export function createCareRepository() {
-  const events = [];
-  let nextId = 1;
+import { NotFoundError } from "../../shared/errors.js";
 
-  function byNewestDate(a, b) {
-    return b.date.localeCompare(a.date) || b.id - a.id;
-  }
+function toDbDate(date) {
+  return new Date(`${date}T00:00:00Z`);
+}
 
+function toEvent(row) {
+  return { ...row, date: row.date.toISOString().slice(0, 10) };
+}
+
+const newestFirst = [{ date: "desc" }, { id: "desc" }];
+
+export function createCareRepository({ db }) {
   return {
-    async create(data) {
-      const event = { id: nextId++, ...data, createdAt: new Date() };
-      events.push(event);
-      return { ...event };
+    async create({ plantId, type, date }) {
+      const data = { plantId, type, date: toDbDate(date) };
+
+      try {
+        return {
+          event: toEvent(await db.careEvent.create({ data })),
+          created: true,
+        };
+      } catch (error) {
+        if (error.code === "P2002") {
+          const existing = await db.careEvent.findUnique({
+            where: { plantId_type_date: data },
+          });
+          return { event: toEvent(existing), created: false };
+        }
+
+        if (error.code === "P2003") {
+          throw new NotFoundError("Plant not found");
+        }
+
+        throw error;
+      }
     },
 
-    async findOne({ plantId, type, date }) {
-      const event = events.find(
-        (item) =>
-          item.plantId === plantId && item.type === type && item.date === date,
-      );
-      return event ? { ...event } : null;
+    async findByPlant(plantId) {
+      const rows = await db.careEvent.findMany({
+        where: { plantId },
+        orderBy: newestFirst,
+      });
+      return rows.map(toEvent);
     },
 
-    async findById(id) {
-      const event = events.find((item) => item.id === id);
-      return event ? { ...event } : null;
-    },
-
-    async findByPlants(plantIds) {
-      return events
-        .filter((event) => plantIds.includes(event.plantId))
-        .sort(byNewestDate)
-        .map((event) => ({ ...event }));
-    },
-
-    async delete(id) {
-      const index = events.findIndex((item) => item.id === id);
-      events.splice(index, 1);
+    async deleteFromPlant(plantId, eventId) {
+      const { count } = await db.careEvent.deleteMany({
+        where: { id: eventId, plantId },
+      });
+      return count > 0;
     },
   };
 }

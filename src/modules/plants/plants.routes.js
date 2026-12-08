@@ -37,31 +37,27 @@ const updateSchema = {
 
 export function plantsRoutes(app, { plantsService }) {
   app.post("/plants", { schema: createSchema }, async (request, reply) => {
-    const plant = await plantsService.create(request.user.id, request.body);
+    const plant = await plantsService.create(request.body);
     return reply.code(201).send(plant);
   });
 
-  app.get("/plants", async (request) => {
-    return plantsService.list(request.user.id);
+  app.get("/plants", async () => {
+    return plantsService.list();
   });
 
   app.get("/plants/:plantId", { schema: { params } }, async (request) => {
-    return plantsService.getById(request.user.id, request.params.plantId);
+    return plantsService.getById(request.params.plantId);
   });
 
   app.patch("/plants/:plantId", { schema: updateSchema }, async (request) => {
-    return plantsService.update(
-      request.user.id,
-      request.params.plantId,
-      request.body,
-    );
+    return plantsService.update(request.params.plantId, request.body);
   });
 
   app.delete(
     "/plants/:plantId",
     { schema: { params } },
     async (request, reply) => {
-      await plantsService.remove(request.user.id, request.params.plantId);
+      await plantsService.remove(request.params.plantId);
       return reply.code(204).send();
     },
   );

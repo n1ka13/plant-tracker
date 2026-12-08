@@ -1,10 +1,11 @@
+import { getUser } from "../../shared/context.js";
 import { NotFoundError } from "../../shared/errors.js";
 
 export function createPlantsService({ plantsRepository }) {
-  async function getById(userId, plantId) {
+  async function getById(plantId) {
     const plant = await plantsRepository.findById(plantId);
 
-    if (!plant || plant.userId !== userId) {
+    if (!plant || plant.userId !== getUser().id) {
       throw new NotFoundError("Plant not found");
     }
 
@@ -12,9 +13,9 @@ export function createPlantsService({ plantsRepository }) {
   }
 
   return {
-    async create(userId, input) {
+    async create(input) {
       return plantsRepository.create({
-        userId,
+        userId: getUser().id,
         name: input.name,
         species: input.species ?? null,
         location: input.location ?? null,
@@ -23,19 +24,19 @@ export function createPlantsService({ plantsRepository }) {
       });
     },
 
-    async list(userId) {
-      return plantsRepository.findByUser(userId);
+    async list() {
+      return plantsRepository.findByUser(getUser().id);
     },
 
     getById,
 
-    async update(userId, plantId, input) {
-      await getById(userId, plantId);
+    async update(plantId, input) {
+      await getById(plantId);
       return plantsRepository.update(plantId, input);
     },
 
-    async remove(userId, plantId) {
-      await getById(userId, plantId);
+    async remove(plantId) {
+      await getById(plantId);
       await plantsRepository.delete(plantId);
     },
   };

@@ -11,3 +11,10 @@ export class ValidationError extends Error {
     this.name = "ValidationError";
   }
 }
+
+export class DatabaseUnavailableError extends Error {
+  constructor(options) {
+    super("Database unavailable", options);
+    this.name = "DatabaseUnavailableError";
+  }
+}

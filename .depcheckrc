@@ -1,3 +1,8 @@
 {
-  "ignores": ["dependency-cruiser"]
+  "ignores": [
+    "dependency-cruiser",
+    "@prisma/client",
+    "@prisma/client-runtime-utils",
+    "pg"
+  ]
 }

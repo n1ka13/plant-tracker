@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CareType {
+  water
+  fertilize
+}
+
+model User {
+  id     Int     @id
+  name   String  @db.VarChar(100)
+  plants Plant[]
+}
+
+model Plant {
+  id                      Int         @id @default(autoincrement())
+  userId                  Int
+  name                    String      @db.VarChar(100)
+  species                 String?     @db.VarChar(100)
+  location                String?     @db.VarChar(100)
+  wateringIntervalDays    Int
+  fertilizingIntervalDays Int?
+  createdAt               DateTime    @default(now()) @db.Timestamptz
+  user                    User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  careEvents              CareEvent[]
+
+  @@index([userId])
+}
+
+model CareEvent {
+  id        Int      @id @default(autoincrement())
+  plantId   Int
+  type      CareType
+  date      DateTime @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz
+  plant     Plant    @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@unique([plantId, type, date])
+}
