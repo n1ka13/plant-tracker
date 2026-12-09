@@ -1,19 +1,10 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { buildTestApp } from "../helpers/app.js";
-import { createTestDatabase, resetDatabase } from "../helpers/database.js";
+import { describe, expect, it } from "vitest";
+import { setupTestApp } from "../helpers/app.js";
 
 const invalidHeader = "Missing or invalid X-User-Id header";
 
 describe("X-User-Id", () => {
-  const db = createTestDatabase();
-  const app = buildTestApp(db);
-
-  beforeEach(() => resetDatabase(db));
-
-  afterAll(async () => {
-    await app.close();
-    await db.$disconnect();
-  });
+  const { app } = setupTestApp();
 
   it.each([
     { name: "missing header", headers: {}, message: invalidHeader },
