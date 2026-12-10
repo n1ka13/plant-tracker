@@ -1,3 +1,5 @@
 package-lock.json
 src/generated/
 coverage/
+reports/
+.stryker-tmp/
