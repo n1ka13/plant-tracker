@@ -198,20 +198,20 @@ flowchart LR
 
 Усі запити, крім `/health` і `/version`, потребують заголовка `X-User-Id`. Кожна відповідь містить заголовок `X-Request-Id` (правило 14).
 
-| Метод  | Шлях                             | Що робить                             | Коди                    |
-| ------ | -------------------------------- | ------------------------------------- | ----------------------- |
-| GET    | `/health`                        | чи працює сервер, БД не перевіряє     | 200                     |
-| GET    | `/version`                       | `APP_VERSION` або короткий sha коміта | 200                     |
-| POST   | `/plants`                        | додати рослину                        | 201, 400, 401           |
-| GET    | `/plants`                        | список своїх рослин                   | 200, 401                |
-| GET    | `/plants/:plantId`               | одна рослина                          | 200, 401, 404           |
-| PATCH  | `/plants/:plantId`               | змінити поля рослини                  | 200, 400, 401, 404      |
-| DELETE | `/plants/:plantId`               | видалити рослину разом з відмітками   | 204, 401, 404           |
-| POST   | `/plants/:plantId/care`          | відмітити полив чи підживлення        | 201, 200, 400, 401, 404 |
-| GET    | `/plants/:plantId/care`          | відмітки рослини, нові спершу         | 200, 401, 404           |
-| DELETE | `/plants/:plantId/care/:eventId` | видалити відмітку                     | 204, 401, 404           |
-| GET    | `/overview/today`                | догляд на сьогодні і прострочений     | 200, 401                |
-| GET    | `/overview/stats`                | статистика за 30 днів                 | 200, 401                |
+| Метод  | Шлях                             | Що робить                                              | Коди                    |
+| ------ | -------------------------------- | ------------------------------------------------------ | ----------------------- |
+| GET    | `/health`                        | чи працює сервер, БД не перевіряє                      | 200                     |
+| GET    | `/version`                       | APP_VERSION, RENDER_GIT_COMMIT або короткий sha коміта | 200                     |
+| POST   | `/plants`                        | додати рослину                                         | 201, 400, 401           |
+| GET    | `/plants`                        | список своїх рослин                                    | 200, 401                |
+| GET    | `/plants/:plantId`               | одна рослина                                           | 200, 401, 404           |
+| PATCH  | `/plants/:plantId`               | змінити поля рослини                                   | 200, 400, 401, 404      |
+| DELETE | `/plants/:plantId`               | видалити рослину разом з відмітками                    | 204, 401, 404           |
+| POST   | `/plants/:plantId/care`          | відмітити полив чи підживлення                         | 201, 200, 400, 401, 404 |
+| GET    | `/plants/:plantId/care`          | відмітки рослини, нові спершу                          | 200, 401, 404           |
+| DELETE | `/plants/:plantId/care/:eventId` | видалити відмітку                                      | 204, 401, 404           |
+| GET    | `/overview/today`                | догляд на сьогодні і прострочений                      | 200, 401                |
+| GET    | `/overview/stats`                | статистика за 30 днів                                  | 200, 401                |
 
 Будь-який ендпоінт, що звертається до БД, може також повернути `503`, якщо БД недоступна, і `500` у разі непередбаченої помилки (розділ 8).
 
@@ -245,8 +245,9 @@ flowchart LR
 17. **Старт.** Сервер явно підключається до БД і виконує `SELECT now()`: до 5 спроб з паузою 1 с. Якщо жодна не вдалася, він пише помилку в лог і завершується з кодом 1, ще не почавши приймати запити.
 18. **Збій БД під час роботи.** Таймаут підключення — 5 с. Запити до БД не повторюються. Якщо БД недоступна, клієнт отримує `503`. Коли БД повертається, сервер працює далі без перезапуску.
 19. **Транзакції.** `GET /overview/today` і `GET /overview/stats` читають рослини і відмітки в одній транзакції з рівнем REPEATABLE READ, щоб обидва читання бачили однаковий стан БД. Решта сценаріїв змінює дані одним запитом, а цілісність тримають обмеження БД.
-20. **Конфігурація.** Змінні оточення: `DATABASE_URL`, `PORT`, `APP_VERSION`. Локально вони беруться з `.env` (не в git), приклад лежить у `.env.example`.
+20. **Конфігурація.** Змінні оточення: `DATABASE_URL`, `PORT`, `APP_VERSION`, `SEED_ON_START`; на Render ще `RENDER_GIT_COMMIT`, яку задає сама платформа. Локально вони беруться з `.env` (не в git), приклад лежить у `.env.example`.
 21. **Зупинка.** На сигнал SIGTERM або SIGINT сервер перестає приймати нові запити, дообробляє поточні і закриває пул з'єднань до БД, а потім завершується з кодом 0. Усі рядки логу під час зупинки мають той самий `startup-<uuid>`, що й під час старту.
+22. **Порожні рядки.** Якщо `species` чи `location` — порожній рядок або лише пробіли, зберігається `null`. Старі такі значення виправляє скрипт даних (розділ 10).
 
 ## 6. Сценарії
 
@@ -450,22 +451,22 @@ flowchart LR
 
 ## 7. Запити до БД
 
-| №   | Метод                                | Prisma                                                                                                                        | SQL (спрощено)                                                                                                  | Індекс                     | Транзакція      |
-| --- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------- |
-| З0  | `db` (старт)                         | `$queryRaw` з tagged template                                                                                                 | `SELECT now()`                                                                                                  | —                          | —               |
-| З1  | `users.repository.findById`          | `user.findUnique({ where: { id } })`                                                                                          | `SELECT … FROM "User" WHERE id = $1`                                                                            | PK                         | —               |
-| З2  | `plants.repository.create`           | `plant.create({ data })`                                                                                                      | `INSERT INTO "Plant" … RETURNING *`                                                                             | —                          | —               |
-| З3  | `plants.repository.findByUser`       | `plant.findMany({ where: { userId }, orderBy: { id: "asc" } })`                                                               | `SELECT … FROM "Plant" WHERE "userId" = $1 ORDER BY id`                                                         | `Plant(userId)`            | —               |
-| З4  | `plants.repository.findById`         | `plant.findUnique({ where: { id } })`                                                                                         | `SELECT … FROM "Plant" WHERE id = $1`                                                                           | PK                         | —               |
-| З5  | `plants.repository.update`           | `plant.update({ where: { id }, data })`                                                                                       | `UPDATE "Plant" SET … WHERE id = $1 RETURNING *`                                                                | PK                         | —               |
-| З6  | `plants.repository.delete`           | `plant.delete({ where: { id } })`                                                                                             | `DELETE FROM "Plant" WHERE id = $1` (каскадно видаляє рядки `CareEvent`)                                        | PK, унікальний `CareEvent` | —               |
-| З7  | `care.repository.create`             | `careEvent.create({ data })`                                                                                                  | `INSERT INTO "CareEvent" … RETURNING *`                                                                         | унікальний `CareEvent`     | —               |
-| З8  | `care.repository.create` (дубль)     | `careEvent.findUnique({ where: { plantId_type_date } })`                                                                      | `SELECT … FROM "CareEvent" WHERE "plantId" = $1 AND type = $2 AND date = $3`                                    | унікальний `CareEvent`     | —               |
-| З9  | `care.repository.findByPlant`        | `careEvent.findMany({ where: { plantId }, orderBy: [{ date: "desc" }, { id: "desc" }] })`                                     | `SELECT … FROM "CareEvent" WHERE "plantId" = $1 ORDER BY date DESC, id DESC`                                    | унікальний `CareEvent`     | —               |
-| З10 | `care.repository.deleteFromPlant`    | `careEvent.deleteMany({ where: { id, plantId } })`                                                                            | `DELETE FROM "CareEvent" WHERE id = $1 AND "plantId" = $2`                                                      | PK                         | —               |
-| З11 | `overview.repository` (рослини)      | `plant.findMany({ where: { userId }, orderBy: { id: "asc" } })`                                                               | як З3                                                                                                           | `Plant(userId)`            | REPEATABLE READ |
-| З12 | `overview.repository` (останні дати) | `careEvent.groupBy({ by: ["plantId", "type"], where: { plantId: { in: ids } }, _max: { date: true } })`                       | `SELECT "plantId", type, MAX(date) FROM "CareEvent" WHERE "plantId" IN (…) GROUP BY "plantId", type`            | унікальний `CareEvent`     | REPEATABLE READ |
-| З13 | `overview.repository` (статистика)   | `careEvent.groupBy({ by: ["plantId", "type"], where: { plantId: { in: ids }, date: { gte: from, lte: to } }, _count: true })` | `SELECT "plantId", type, COUNT(*) … WHERE "plantId" IN (…) AND date BETWEEN $1 AND $2 GROUP BY "plantId", type` | унікальний `CareEvent`     | REPEATABLE READ |
+| №   | Метод                                | Prisma                                                                                                                        | SQL (спрощено)                                                                                                  | Індекс                                                   | Транзакція      |
+| --- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------- |
+| З0  | `db` (старт)                         | `$queryRaw` з tagged template                                                                                                 | `SELECT now()`                                                                                                  | —                                                        | —               |
+| З1  | `users.repository.findById`          | `user.findUnique({ where: { id } })`                                                                                          | `SELECT … FROM "User" WHERE id = $1`                                                                            | PK                                                       | —               |
+| З2  | `plants.repository.create`           | `plant.create({ data })`                                                                                                      | `INSERT INTO "Plant" … RETURNING *`                                                                             | —                                                        | —               |
+| З3  | `plants.repository.findByUser`       | `plant.findMany({ where: { userId }, orderBy: { id: "asc" } })`                                                               | `SELECT … FROM "Plant" WHERE "userId" = $1 ORDER BY id`                                                         | `Plant(userId)`                                          | —               |
+| З4  | `plants.repository.findById`         | `plant.findUnique({ where: { id } })`                                                                                         | `SELECT … FROM "Plant" WHERE id = $1`                                                                           | PK                                                       | —               |
+| З5  | `plants.repository.update`           | `plant.update({ where: { id }, data })`                                                                                       | `UPDATE "Plant" SET … WHERE id = $1 RETURNING *`                                                                | PK                                                       | —               |
+| З6  | `plants.repository.delete`           | `plant.delete({ where: { id } })`                                                                                             | `DELETE FROM "Plant" WHERE id = $1` (каскадно видаляє рядки `CareEvent`)                                        | PK, `CareEvent(plantId, date DESC, id DESC)` (розділ 10) | —               |
+| З7  | `care.repository.create`             | `careEvent.create({ data })`                                                                                                  | `INSERT INTO "CareEvent" … RETURNING *`                                                                         | унікальний `CareEvent`                                   | —               |
+| З8  | `care.repository.create` (дубль)     | `careEvent.findUnique({ where: { plantId_type_date } })`                                                                      | `SELECT … FROM "CareEvent" WHERE "plantId" = $1 AND type = $2 AND date = $3`                                    | унікальний `CareEvent`                                   | —               |
+| З9  | `care.repository.findByPlant`        | `careEvent.findMany({ where: { plantId }, orderBy: [{ date: "desc" }, { id: "desc" }] })`                                     | `SELECT … FROM "CareEvent" WHERE "plantId" = $1 ORDER BY date DESC, id DESC`                                    | унікальний `CareEvent`                                   | —               |
+| З10 | `care.repository.deleteFromPlant`    | `careEvent.deleteMany({ where: { id, plantId } })`                                                                            | `DELETE FROM "CareEvent" WHERE id = $1 AND "plantId" = $2`                                                      | PK                                                       | —               |
+| З11 | `overview.repository` (рослини)      | `plant.findMany({ where: { userId }, orderBy: { id: "asc" } })`                                                               | як З3                                                                                                           | `Plant(userId)`                                          | REPEATABLE READ |
+| З12 | `overview.repository` (останні дати) | `careEvent.groupBy({ by: ["plantId", "type"], where: { plantId: { in: ids } }, _max: { date: true } })`                       | `SELECT "plantId", type, MAX(date) FROM "CareEvent" WHERE "plantId" IN (…) GROUP BY "plantId", type`            | унікальний `CareEvent`                                   | REPEATABLE READ |
+| З13 | `overview.repository` (статистика)   | `careEvent.groupBy({ by: ["plantId", "type"], where: { plantId: { in: ids }, date: { gte: from, lte: to } }, _count: true })` | `SELECT "plantId", type, COUNT(*) … WHERE "plantId" IN (…) AND date BETWEEN $1 AND $2 GROUP BY "plantId", type` | унікальний `CareEvent`                                   | REPEATABLE READ |
 
 З11–З13 виконуються в одній інтерактивній транзакції `$transaction(…, { isolationLevel: "RepeatableRead" })` всередині `overview.repository`.
 
@@ -577,19 +578,19 @@ Workflow `.github/workflows/ci.yml` запускається на кожен PR 
 - Правила commitlint — `@commitlint/config-conventional`. Локально ту саму перевірку запускає хук `commit-msg`.
 - CI виконує ті самі цілі `Makefile`, що й розробник локально. `make test` сам піднімає `db-test` у Docker на раннері.
 - Версія Node одна для CI, Docker-образу і локальної роботи (`.nvmrc`).
-- `make mutation` і `make audit` у CI не входять, їх запускають вручну.
+- `make mutation` у CI не входить, її запускають вручну.
 
 ### Політика мерджа
 
 - Зміни потрапляють у `main` тільки через PR. Прямий push і force push у `main` заборонені.
-- PR можна змерджити, лише коли jobs `commits`, `check` і `test` зелені.
+- PR можна змерджити, лише коли jobs `commits`, `check`, `audit` і `test` зелені.
 - Правило діє для всіх, обходу немає, зокрема для власниці репозиторію.
 - Спосіб мерджа — merge commit.
 - Правила задані rulesetом GitHub для гілки `main`.
 
 ### Ціль CD
 
-- Staging: веб-сервіс Render (Docker, тип Free, регіон Frankfurt). База: Neon, PostgreSQL 17, регіон Frankfurt.
+- Staging: веб-сервіс Render (Docker, тип Free, регіон Frankfurt). База: Neon, PostgreSQL 17, регіон Frankfurt, одна пряма (direct) `DATABASE_URL`.
 - Тригер: Auto-Deploy у режимі «After CI Checks Pass». Render стежить за `main` і деплоїть коміт, коли всі його перевірки зелені. Якщо хоч одна червона, деплою немає.
 - GitHub Actions не має доступу до БД staging чи prod і до Render. `DATABASE_URL` задано тільки в змінних середовища Render. SSH не використовується.
 - Prod у межах лаби не розгорнутий. Це був би такий самий сервіс Render з тим самим образом і власною `DATABASE_URL`.
@@ -600,7 +601,7 @@ Workflow `.github/workflows/ci.yml` запускається на кожен PR 
 Однаковий для staging і prod, виконується з образу:
 
 1. **Структура.** `prisma migrate deploy` застосовує міграції з `prisma/migrations`. Якщо міграція не вдалася, процес завершується з кодом 1 і сервер не стартує.
-2. **Дані.** Скрипти з `prisma/data-migrations` виконуються по порядку, кожен один раз. Виконані записуються в окрему таблицю. Помилка — код 1.
+2. **Дані.** Скрипти з `prisma/data-migrations` виконуються по порядку, кожен один раз. Виконані записуються в таблицю `_data_migrations`. Помилка — код 1.
 3. **Seed.** Тільки якщо `SEED_ON_START=true`, а це задано лише на staging. Seed не входить у міграції і повторний запуск не створює дублів.
 4. **Трафік.** Сервер починає слухати порт (правило 17). Відтоді `/health` відповідає 200.
 5. **Індекси.** Скрипти з `prisma/indexes` виконуються у фоні після старту сервера через `CREATE INDEX CONCURRENTLY IF NOT EXISTS`. Помилка індексу пишеться в лог, сервер працює далі, наступний старт пробує знову.
@@ -609,8 +610,18 @@ Workflow `.github/workflows/ci.yml` запускається на кожен PR 
 
 - Міграції структури тільки додають: нові таблиці, nullable-колонки, колонки зі значенням за замовчуванням. Видалення чи перейменування робиться у два релізи: спершу код перестає використовувати колонку, потім окрема міграція її видаляє. Так стара версія працює на новій схемі, поки трафік ще на ній.
 - Міграції структури виконуються з `lock_timeout` 5 с. Якщо таблиця зайнята, міграція падає одразу, а не чекає.
-- Індекси на наявних таблицях створюються тільки кроком 5, не в міграціях структури.
-- Оновлення даних виконуються порціями, щоб не блокувати таблиці надовго.
+- Оновлення даних виконуються порціями по 500 рядків, щоб не блокувати таблиці надовго.
+- Індекси на наявних таблицях створюються тільки кроком 5. У `schema.prisma` вони не описуються, інакше `prisma migrate dev` згенерує звичайну блокуючу міграцію.
+- Якщо після невдалого `CONCURRENTLY` індекс лишився невалідним, скрипт видаляє його і створює знову.
+- Кроки 2 і 5 виконуються там, де міграції застосовує `prisma migrate deploy`: у контейнері і на тестовій БД (`make test-db`). На робочій БД (порт 55432, `prisma migrate dev`) індекси з `prisma/indexes` не створюються, бо `migrate dev` побачить розбіжність зі схемою і запропонує скинути базу.
+- Таблиця `_data_migrations` створюється звичайною міграцією і описана в `schema.prisma`.
+
+### Поточні скрипти
+
+| Крок   | Файл                                                  | Що робить                                                                     |
+| ------ | ----------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Дані   | `prisma/data-migrations/001-empty-strings-to-null.js` | `species` і `location`: порожній рядок або лише пробіли → `NULL` (правило 22) |
+| Індекс | `prisma/indexes/001-care-event-plant-date.sql`        | `CareEvent(plantId, date DESC, id DESC)` для історії відміток (З9, розділ 7)  |
 
 ### Blue-green
 
