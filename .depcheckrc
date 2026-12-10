@@ -3,6 +3,8 @@
     "dependency-cruiser",
     "@prisma/client",
     "@prisma/client-runtime-utils",
-    "pg"
+    "pg",
+    "@stryker-mutator/core",
+    "@stryker-mutator/vitest-runner"
   ]
 }

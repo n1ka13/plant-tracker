@@ -1,8 +1,8 @@
 import { execSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildApp } from "../src/app.js";
-import { config } from "../src/config.js";
-import { createLoggers } from "../src/shared/logger.js";
+import { buildApp } from "../../src/app.js";
+import { config } from "../../src/config.js";
+import { createLoggers } from "../../src/shared/logger.js";
 
 describe("smoke", () => {
   const app = buildApp({

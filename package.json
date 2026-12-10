@@ -10,7 +10,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run --project unit",
     "audit:unused": "depcheck",
     "audit:modules": "depcruise src --config .dependency-cruiser.cjs",
     "prepare": "husky",
@@ -26,6 +26,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "depcheck": "^1.4.7",
     "dependency-cruiser": "^18.9.0",
     "esbuild": "^0.28.2",

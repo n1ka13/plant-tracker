@@ -1,58 +1,13 @@
 import { getUser } from "../../shared/context.js";
+import { addDays, todayInKyiv } from "../../shared/dates.js";
 import {
-  addDays,
-  daysBetween,
-  toKyivDate,
-  todayInKyiv,
-} from "../../shared/dates.js";
-
-const careTypes = [
-  { type: "water", intervalField: "wateringIntervalDays" },
-  { type: "fertilize", intervalField: "fertilizingIntervalDays" },
-];
+  dueItems,
+  findFor,
+  overdueItems,
+  todayItems,
+} from "./overview.schedule.js";
 
 const statsPeriodDays = 30;
-
-function findFor(items, plantId, type) {
-  return items.find((item) => item.plantId === plantId && item.type === type);
-}
-
-function dueItems(plants, lastDates) {
-  const items = [];
-
-  for (const plant of plants) {
-    for (const { type, intervalField } of careTypes) {
-      const interval = plant[intervalField];
-
-      if (interval === null) {
-        continue;
-      }
-
-      const lastDate = findFor(lastDates, plant.id, type)?.date;
-      const dueDate = lastDate
-        ? addDays(lastDate, interval)
-        : toKyivDate(plant.createdAt);
-
-      items.push({ plantId: plant.id, plantName: plant.name, type, dueDate });
-    }
-  }
-
-  return items;
-}
-
-function byDueDate(a, b) {
-  return a.dueDate.localeCompare(b.dueDate) || a.plantId - b.plantId;
-}
-
-function overdueItems(items, today) {
-  return items
-    .filter((item) => item.dueDate < today)
-    .sort(byDueDate)
-    .map((item) => ({
-      ...item,
-      daysOverdue: daysBetween(item.dueDate, today),
-    }));
-}
 
 export function createOverviewService({ overviewRepository }) {
   return {
@@ -65,7 +20,7 @@ export function createOverviewService({ overviewRepository }) {
 
       return {
         date: today,
-        today: items.filter((item) => item.dueDate === today).sort(byDueDate),
+        today: todayItems(items, today),
         overdue: overdueItems(items, today),
       };
     },

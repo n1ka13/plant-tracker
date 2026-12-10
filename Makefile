@@ -1,5 +1,6 @@
-.PHONY: check run build audit db-up migrate seed
-
+TEST_DATABASE_URL ?= postgresql://plant:plant@localhost:55433/plant_tracker_test
+export TEST_DATABASE_URL
+.PHONY: check run build audit db-up migrate seed test test-db mutation
 check:
 	npm run format:check
 	npm run lint
@@ -24,3 +25,12 @@ migrate:
 
 seed:
 	npx prisma db seed
+
+test-db:
+	docker compose --profile test up -d --wait db-test
+	DATABASE_URL=$(TEST_DATABASE_URL) npx prisma migrate deploy
+	DATABASE_URL=$(TEST_DATABASE_URL) npx prisma db seed
+test: test-db build
+	npx vitest run --coverage
+mutation: test-db
+	npx stryker run
