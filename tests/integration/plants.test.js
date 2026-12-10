@@ -46,6 +46,16 @@ describe("plants", () => {
       });
     });
 
+    it("stores blank species and location as null (rule 22)", async () => {
+      const plant = await createPlant(nika, {
+        ...monstera,
+        species: "",
+        location: "   ",
+      });
+
+      expect(plant).toMatchObject({ species: null, location: null });
+    });
+
     it("ignores unknown fields such as userId", async () => {
       const plant = await createPlant(nika, { ...monstera, userId: 2 });
 
@@ -142,6 +152,17 @@ describe("plants", () => {
         location: "спальня",
         fertilizingIntervalDays: null,
       });
+    });
+
+    it("stores blank location as null and keeps species (rule 22)", async () => {
+      const plant = await createPlant(nika);
+
+      const response = await nika.patch(`/plants/${plant.id}`, {
+        location: " ",
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ ...plant, location: null });
     });
 
     it("rejects an empty body with 400", async () => {
