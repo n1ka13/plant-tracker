@@ -1,0 +1,1 @@
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "CareEvent_plantId_date_id_idx" ON "CareEvent" ("plantId", "date" DESC, "id" DESC);
