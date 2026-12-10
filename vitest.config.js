@@ -29,6 +29,7 @@ export default defineConfig({
         test: {
           name: "e2e",
           include: ["tests/e2e/**/*.test.js"],
+          globalSetup: ["tests/e2e/global-setup.js"],
           ...databaseProject,
         },
       },
