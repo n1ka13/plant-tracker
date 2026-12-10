@@ -1,10 +1,25 @@
+import pino from "pino";
 import { afterAll, beforeEach } from "vitest";
 import { buildApp } from "../../src/app.js";
 import { createLoggers } from "../../src/shared/logger.js";
 import { createTestDatabase, resetDatabase } from "./database.js";
 
-export function buildTestApp(db) {
-  return buildApp({ version: "test", loggers: createLoggers("silent"), db });
+export function buildTestApp(db, loggers = createLoggers("silent")) {
+  return buildApp({ version: "test", loggers, db });
+}
+
+export function createCapturingLoggers() {
+  const lines = [];
+  const root = pino(
+    { level: "info" },
+    { write: (line) => lines.push(JSON.parse(line)) },
+  );
+  const bpId = "startup-test";
+
+  return {
+    lines,
+    loggers: { root, startup: { bpId, logger: root.child({ bpId }) } },
+  };
 }
 
 export function setupTestApp() {

@@ -105,7 +105,11 @@ describe("care", () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(response.json().message).toBe("Date cannot be in the future");
+      expect(response.json()).toEqual({
+        statusCode: 400,
+        error: "Bad Request",
+        message: "Date cannot be in the future",
+      });
       expect(await listCare(plant.id)).toEqual([]);
     });
 

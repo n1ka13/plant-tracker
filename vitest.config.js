@@ -1,5 +1,7 @@
 import { defineConfig } from "vitest/config";
 
+process.env.TZ = "UTC";
+
 const testDatabaseUrl =
   process.env.TEST_DATABASE_URL ??
   "postgresql://plant:plant@localhost:55433/plant_tracker_test";

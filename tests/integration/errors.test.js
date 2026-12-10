@@ -5,7 +5,12 @@ import { createCareService } from "../../src/modules/care/care.service.js";
 import { createPlantsRepository } from "../../src/modules/plants/plants.repository.js";
 import { createPlantsService } from "../../src/modules/plants/plants.service.js";
 import { NotFoundError } from "../../src/shared/errors.js";
-import { asUser, buildTestApp, setupTestApp } from "../helpers/app.js";
+import {
+  asUser,
+  buildTestApp,
+  createCapturingLoggers,
+  setupTestApp,
+} from "../helpers/app.js";
 import { inContext } from "../helpers/context.js";
 
 const nikaUser = { id: 1, name: "Nika" };
@@ -121,4 +126,42 @@ describe("plant deleted between the owner check and the change", () => {
       inContext(nikaUser, () => careService.add(plant.id, { type: "water" })),
     ).rejects.toThrow(new NotFoundError("Plant not found"));
   });
+});
+
+describe("unexpected errors", () => {
+  it.each([
+    { name: "without a status code", statusCode: undefined },
+    { name: "with status code 500", statusCode: 500 },
+  ])(
+    "returns 500 without details and logs the error $name",
+    async ({ statusCode }) => {
+      const error = Object.assign(new Error("secret details"), { statusCode });
+      const { lines, loggers } = createCapturingLoggers();
+      const failingDb = {
+        user: {
+          findUnique: async () => {
+            throw error;
+          },
+        },
+      };
+      const app = buildTestApp(failingDb, loggers);
+
+      const response = await asUser(app, 1).get("/plants");
+      await app.close();
+
+      expect(response.statusCode).toBe(500);
+      expect(response.json()).toEqual({
+        statusCode: 500,
+        error: "Internal Server Error",
+        message: "Internal Server Error",
+      });
+      expect(lines).toContainEqual(
+        expect.objectContaining({
+          level: 50,
+          msg: "unhandled error",
+          err: expect.objectContaining({ message: "secret details" }),
+        }),
+      );
+    },
+  );
 });

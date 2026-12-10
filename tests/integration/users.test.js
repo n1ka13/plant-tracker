@@ -19,6 +19,11 @@ describe("X-User-Id", () => {
       message: invalidHeader,
     },
     {
+      name: "number with trailing letters",
+      headers: { "x-user-id": "1abc" },
+      message: invalidHeader,
+    },
+    {
       name: "unknown user",
       headers: { "x-user-id": "999" },
       message: "Unknown user",
