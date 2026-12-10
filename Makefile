@@ -30,6 +30,5 @@ test-db:
 	docker compose --profile test up -d --wait db-test
 	DATABASE_URL=$(TEST_DATABASE_URL) npx prisma migrate deploy
 	DATABASE_URL=$(TEST_DATABASE_URL) npx prisma db seed
-
 test: test-db build
-	npx vitest run
+	npx vitest run --coverage
