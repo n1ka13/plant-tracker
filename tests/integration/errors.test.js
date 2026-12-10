@@ -12,6 +12,7 @@ import {
   setupTestApp,
 } from "../helpers/app.js";
 import { inContext } from "../helpers/context.js";
+import { todayInKyiv } from "../../src/shared/dates.js";
 
 const nikaUser = { id: 1, name: "Nika" };
 
@@ -164,4 +165,75 @@ describe("unexpected errors", () => {
       );
     },
   );
+});
+
+describe("care event deleted between the duplicate and the read", () => {
+  const { db, app } = setupTestApp();
+  const nika = asUser(app, 1);
+  const today = todayInKyiv();
+
+  async function createPlantWithWatering() {
+    const plant = await nika.post("/plants", {
+      name: "Монстера",
+      wateringIntervalDays: 7,
+    });
+    expect(plant.statusCode).toBe(201);
+    const event = await nika.post(`/plants/${plant.json().id}/care`, {
+      type: "water",
+      date: today,
+    });
+    expect(event.statusCode).toBe(201);
+    return { plant: plant.json(), event: event.json() };
+  }
+
+  function repositoryDeletingBeforeRead(deleteBeforeRead) {
+    return createCareRepository({
+      db: {
+        careEvent: {
+          create: (args) => db.careEvent.create(args),
+          async findUnique(args) {
+            await deleteBeforeRead(args.where.plantId_type_date);
+            return db.careEvent.findUnique(args);
+          },
+        },
+      },
+    });
+  }
+
+  it("inserts the event again and returns it as created", async () => {
+    const { plant, event } = await createPlantWithWatering();
+    const careRepository = repositoryDeletingBeforeRead((where) =>
+      db.careEvent.deleteMany({ where }),
+    );
+
+    const result = await careRepository.create({
+      plantId: plant.id,
+      type: "water",
+      date: today,
+    });
+
+    expect(result).toEqual({
+      created: true,
+      event: expect.objectContaining({
+        plantId: plant.id,
+        type: "water",
+        date: today,
+      }),
+    });
+    expect(result.event.id).not.toBe(event.id);
+    expect(
+      await db.careEvent.findMany({ where: { plantId: plant.id } }),
+    ).toHaveLength(1);
+  });
+
+  it("throws NotFoundError when the plant was deleted too", async () => {
+    const { plant } = await createPlantWithWatering();
+    const careRepository = repositoryDeletingBeforeRead(() =>
+      db.plant.delete({ where: { id: plant.id } }),
+    );
+
+    await expect(
+      careRepository.create({ plantId: plant.id, type: "water", date: today }),
+    ).rejects.toThrow(new NotFoundError("Plant not found"));
+  });
 });
