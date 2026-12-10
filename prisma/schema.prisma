@@ -43,3 +43,10 @@ model CareEvent {
 
   @@unique([plantId, type, date])
 }
+
+model DataMigration {
+  name      String   @id @db.VarChar(200)
+  appliedAt DateTime @default(now()) @db.Timestamptz
+
+  @@map("_data_migrations")
+}
