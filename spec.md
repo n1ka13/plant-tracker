@@ -110,6 +110,7 @@ docker-compose.yml
 .env.example
 vitest.config.js
 stryker.config.json
+vitest.mutation.config.js
 src/
   server.js
   app.js
