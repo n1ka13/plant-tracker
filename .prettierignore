@@ -3,3 +3,4 @@ src/generated/
 coverage/
 reports/
 .stryker-tmp/
+docs/audits/lab5/load/

@@ -1,7 +1,8 @@
 import pg from "pg";
 import { addDays, todayInKyiv } from "../../src/shared/dates.js";
+import { loadDatabaseUrl } from "./database.js";
+import { createRandom } from "./random.js";
 
-const loadDatabaseName = "plant_tracker_load";
 const randomSeed = 20261215;
 const batchSize = 20000;
 
@@ -23,17 +24,6 @@ const species = [
   "Chlorophytum comosum",
 ];
 const locations = ["вітальня", "спальня", "кухня", "балкон", "кабінет", null];
-
-function createRandom(seed) {
-  let state = seed;
-
-  return function random() {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const random = createRandom(randomSeed);
 
@@ -57,16 +47,6 @@ function regularPlantCount() {
   }
 
   return randomInt(150, 400);
-}
-
-function checkDatabaseUrl(databaseUrl) {
-  const url = new URL(databaseUrl);
-
-  if (url.pathname !== `/${loadDatabaseName}`) {
-    throw new Error(
-      `Load seed must use ${loadDatabaseName}, got ${url.pathname}`,
-    );
-  }
 }
 
 function careDates(createdDay, interval, yesterday) {
@@ -183,8 +163,7 @@ async function insertData(client, { users, plants, events }) {
   }
 }
 
-const databaseUrl = process.env.DATABASE_URL;
-checkDatabaseUrl(databaseUrl);
+const databaseUrl = loadDatabaseUrl();
 
 const startedAt = performance.now();
 const today = todayInKyiv();

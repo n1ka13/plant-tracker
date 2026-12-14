@@ -1,7 +1,7 @@
 TEST_DATABASE_URL ?= postgresql://plant:plant@localhost:55433/plant_tracker_test
 export TEST_DATABASE_URL
 LOAD_DATABASE_URL ?= postgresql://plant:plant@localhost:55432/plant_tracker_load
-.PHONY: check run build audit db-up migrate seed test test-db mutation load-db
+.PHONY: check run build audit db-up migrate seed test test-db mutation load-db load
 check:
 	npm run format:check
 	npm run lint
@@ -41,3 +41,5 @@ load-db: db-up
 	DATABASE_URL=$(LOAD_DATABASE_URL) npx prisma migrate deploy
 	DATABASE_URL=$(LOAD_DATABASE_URL) node scripts/load/seed.js
 	cat prisma/indexes/*.sql | docker compose exec -T db psql -U plant -d plant_tracker_load -v ON_ERROR_STOP=1
+load: build load-db
+	DATABASE_URL=$(LOAD_DATABASE_URL) node scripts/load/run.js $(SCENARIOS)
