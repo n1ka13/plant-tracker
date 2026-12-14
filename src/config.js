@@ -14,7 +14,7 @@ function readVersion() {
 }
 
 export const config = {
-  port: Number(process.env.PORT ?? 3000),
+  port:Number( process.env.PORT ?? 3000 ),
   version:
     process.env.APP_VERSION ?? process.env.RENDER_GIT_COMMIT ?? readVersion(),
   databaseUrl: process.env.DATABASE_URL,
