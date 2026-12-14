@@ -4,6 +4,7 @@ import { connectDatabase, createDatabase } from "./db/database.js";
 import { runWithContext } from "./shared/context.js";
 import { createLoggers } from "./shared/logger.js";
 import { buildIndexesInBackground, prepareDatabase } from "./startup/steps.js";
+import "./startup/missing.js";
 
 const loggers = createLoggers();
 const { logger } = loggers.startup;
