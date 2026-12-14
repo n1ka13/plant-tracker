@@ -1,0 +1,13 @@
+.git
+.husky
+node_modules
+dist
+coverage
+reports
+.stryker-tmp
+src/generated
+.env
+tests
+docs
+ai
+standards
