@@ -1,9 +1,10 @@
 import { execSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
 import { todayInKyiv } from "../../src/shared/dates.js";
 import { loadDatabaseUrl, openLoadDatabase } from "./database.js";
 import { runLoad } from "./measure.js";
+import { profileReport } from "./profile.js";
 import { scenarios } from "./scenarios.js";
 import { startServer } from "./server.js";
 
@@ -15,12 +16,18 @@ const workerSeed = 1000;
 const metrics = ["p50", "p95", "p99", "rps"];
 const resultsDirectory = "docs/audits/lab5/load";
 const serverLogFile = "reports/load/server.log";
+const profileDirectory = "reports/profile";
+const profileResultsDirectory = "docs/audits/lab5/profile";
+const probeFile = `${profileDirectory}/probe.json`;
 const budgets = JSON.parse(
   readFileSync(new URL("./budgets.json", import.meta.url), "utf8"),
 );
 
+const args = process.argv.slice(2);
+const profiling = args.includes("--profile");
+
 function selectedScenarios() {
-  const ids = process.argv.slice(2);
+  const ids = args.filter((arg) => arg !== "--profile");
 
   if (ids.length === 0) {
     return scenarios;
@@ -47,11 +54,13 @@ function median(values) {
 }
 
 function aggregate(repeats) {
-  return repeats[0].map(({ endpoint }) => {
-    const samples = repeats.map((repeat) =>
-      repeat.find((row) => row.endpoint === endpoint),
+  const names = [...new Set(repeats.flat().map((row) => row.endpoint))];
+
+  return names.map((endpoint) => {
+    const samples = repeats.flatMap((repeat) =>
+      repeat.filter((row) => row.endpoint === endpoint),
     );
-    const row = { endpoint };
+    const row = { endpoint, repeats: samples.length };
 
     for (const metric of metrics) {
       const values = samples.map((sample) => sample[metric]);
@@ -76,13 +85,13 @@ function toMarkdown(result) {
     "",
     `${result.date}, ${result.machine}, Node ${result.node}. Розігрів ${warmupMs / 1000} с, замір ${durationMs / 1000} с, повторів ${repetitions}. Значення — медіана повторів, у дужках мінімум–максимум.`,
     "",
-    "| Сценарій | Користувачі | Потоки | Ендпоінт | p50, мс | p95, мс | p99, мс | Запитів/с | Помилки |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Сценарій | Користувачі | Потоки | Ендпоінт | p50, мс | p95, мс | p99, мс | Запитів/с | Помилки | Повтори |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
 
   for (const row of result.rows) {
     lines.push(
-      `| ${row.scenario} | ${row.users} | ${row.concurrency} | ${row.endpoint} | ${row.p50} | ${row.p95} (${row.p95Min}–${row.p95Max}) | ${row.p99} | ${row.rps} (${row.rpsMin}–${row.rpsMax}) | ${row.errors} |`,
+      `| ${row.scenario} | ${row.users} | ${row.concurrency} | ${row.endpoint} | ${row.p50} | ${row.p95} (${row.p95Min}–${row.p95Max}) | ${row.p99} | ${row.rps} (${row.rpsMin}–${row.rpsMax}) | ${row.errors} | ${row.repeats} |`,
     );
   }
 
@@ -96,7 +105,27 @@ function print(text) {
 const databaseUrl = loadDatabaseUrl();
 const db = await openLoadDatabase(databaseUrl);
 const users = await db.users();
-const server = await startServer({ databaseUrl, port, logFile: serverLogFile });
+const profileOptions = {
+  entry: "src/server.js",
+  nodeArgs: [
+    "--cpu-prof",
+    `--cpu-prof-dir=${profileDirectory}`,
+    `--import=${new URL("./probe.js", import.meta.url).href}`,
+  ],
+  env: { PROBE_FILE: probeFile },
+};
+
+if (profiling) {
+  rmSync(profileDirectory, { recursive: true, force: true });
+  mkdirSync(profileDirectory, { recursive: true });
+}
+
+const server = await startServer({
+  databaseUrl,
+  port,
+  logFile: serverLogFile,
+  ...(profiling ? profileOptions : {}),
+});
 const rows = [];
 let version;
 
@@ -132,7 +161,7 @@ try {
         };
         rows.push(result);
         print(
-          `${result.scenario} | ${result.users} | ${result.concurrency} | ${result.endpoint} | p50 ${result.p50} | p95 ${result.p95} (${result.p95Min}–${result.p95Max}) | p99 ${result.p99} | ${result.rps}/с | помилки ${result.errors}`,
+          `${result.scenario} | ${result.users} | ${result.concurrency} | ${result.endpoint} | p50 ${result.p50} | p95 ${result.p95} (${result.p95Min}–${result.p95Max}) | p99 ${result.p99} | ${result.rps}/с | помилки ${result.errors} | повторів ${result.repeats}`,
         );
       }
     }
@@ -143,33 +172,55 @@ try {
   await server.stop();
 }
 
-const name = isDirty() ? `${version}-dirty` : version;
-const result = {
-  version: name,
-  date: new Date().toISOString(),
-  machine: `${cpus()[0].model}, ${cpus().length} CPU, ${Math.round(totalmem() / 2 ** 30)} ГБ`,
-  node: process.version,
-  settings: { warmupMs, durationMs, repetitions, port },
-  rows,
-};
+async function saveProfile(name) {
+  const scenarioList = selectedScenarios();
+  const report = await profileReport({
+    directory: profileDirectory,
+    probeFile,
+    logFile: serverLogFile,
+    title: `${name}, ${scenarioList.map((scenario) => scenario.title).join(", ")}`,
+  });
+  const file = `${profileResultsDirectory}/${name}-${scenarioList.map((scenario) => scenario.id).join("-")}.md`;
 
-mkdirSync(resultsDirectory, { recursive: true });
-writeFileSync(
-  `${resultsDirectory}/${name}.json`,
-  `${JSON.stringify(result, null, 2)}\n`,
-);
-writeFileSync(`${resultsDirectory}/${name}.md`, toMarkdown(result));
-print(`saved ${resultsDirectory}/${name}.md`);
-
-const overBudget = rows.filter(
-  (row) =>
-    budgets[budgetKey(row)] !== undefined && row.p95 > budgets[budgetKey(row)],
-);
-
-for (const row of overBudget) {
-  print(
-    `over budget: ${budgetKey(row)} p95 ${row.p95} > ${budgets[budgetKey(row)]}`,
-  );
+  mkdirSync(profileResultsDirectory, { recursive: true });
+  writeFileSync(file, report);
+  print(report);
+  print(`saved ${file}`);
+  return 0;
 }
 
-process.exitCode = overBudget.length > 0 ? 1 : 0;
+function saveLoadResults(name) {
+  const result = {
+    version: name,
+    date: new Date().toISOString(),
+    machine: `${cpus()[0].model}, ${cpus().length} CPU, ${Math.round(totalmem() / 2 ** 30)} ГБ`,
+    node: process.version,
+    settings: { warmupMs, durationMs, repetitions, port },
+    rows,
+  };
+
+  mkdirSync(resultsDirectory, { recursive: true });
+  writeFileSync(
+    `${resultsDirectory}/${name}.json`,
+    `${JSON.stringify(result, null, 2)}\n`,
+  );
+  writeFileSync(`${resultsDirectory}/${name}.md`, toMarkdown(result));
+  print(`saved ${resultsDirectory}/${name}.md`);
+
+  const overBudget = rows.filter(
+    (row) =>
+      budgets[budgetKey(row)] !== undefined &&
+      row.p95 > budgets[budgetKey(row)],
+  );
+
+  for (const row of overBudget) {
+    print(
+      `over budget: ${budgetKey(row)} p95 ${row.p95} > ${budgets[budgetKey(row)]}`,
+    );
+  }
+
+  return overBudget.length > 0 ? 1 : 0;
+}
+
+const name = isDirty() ? `${version}-dirty` : version;
+process.exitCode = profiling ? await saveProfile(name) : saveLoadResults(name);

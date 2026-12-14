@@ -17,7 +17,9 @@ export async function startServer({
   databaseUrl,
   port,
   logFile,
+  entry = "dist/server.js",
   nodeArgs = [],
+  env = {},
 }) {
   const url = `http://127.0.0.1:${port}`;
 
@@ -27,8 +29,13 @@ export async function startServer({
 
   mkdirSync(dirname(logFile), { recursive: true });
   const log = openSync(logFile, "w");
-  const child = spawn(process.execPath, [...nodeArgs, "dist/server.js"], {
-    env: { ...process.env, DATABASE_URL: databaseUrl, PORT: String(port) },
+  const child = spawn(process.execPath, [...nodeArgs, entry], {
+    env: {
+      ...process.env,
+      ...env,
+      DATABASE_URL: databaseUrl,
+      PORT: String(port),
+    },
     stdio: ["ignore", log, log],
   });
   const exited = once(child, "exit").then(([code]) => code);
