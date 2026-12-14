@@ -594,7 +594,7 @@ Workflow `.github/workflows/ci.yml` запускається на кожен PR 
 - Тригер: Auto-Deploy у режимі «After CI Checks Pass». Render стежить за `main` і деплоїть коміт, коли всі його перевірки зелені. Якщо хоч одна червона, деплою немає.
 - GitHub Actions не має доступу до БД staging чи prod і до Render. `DATABASE_URL` задано тільки в змінних середовища Render. SSH не використовується.
 - Prod у межах лаби не розгорнутий. Це був би такий самий сервіс Render з тим самим образом і власною `DATABASE_URL`.
-- Адреса staging: …
+- Адреса staging: https://plant-tracker-staging.onrender.com
 
 ### Старт контейнера
 
