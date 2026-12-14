@@ -3,6 +3,7 @@ import { config } from "./config.js";
 import { connectDatabase, createDatabase } from "./db/database.js";
 import { runWithContext } from "./shared/context.js";
 import { createLoggers } from "./shared/logger.js";
+import { buildIndexesInBackground, prepareDatabase } from "./startup/steps.js";
 
 const loggers = createLoggers();
 const { logger } = loggers.startup;
@@ -12,10 +13,22 @@ const app = buildApp({ version: config.version, loggers, db });
 async function start() {
   try {
     await connectDatabase(db);
+
+    if (config.migrateOnStart) {
+      await prepareDatabase(db, {
+        databaseUrl: config.databaseUrl,
+        seed: config.seedOnStart,
+      });
+    }
+
     await app.listen({ port: config.port, host: "0.0.0.0" });
   } catch (error) {
     logger.error(error);
     process.exit(1);
+  }
+
+  if (config.migrateOnStart) {
+    buildIndexesInBackground(db).catch((error) => logger.error(error));
   }
 }
 

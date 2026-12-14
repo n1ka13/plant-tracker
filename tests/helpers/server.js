@@ -4,13 +4,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const readyTimeoutMs = 15000;
 
-export function startServer({ port, databaseUrl }) {
+export function startServer({ port, databaseUrl, env = {} }) {
   const child = spawn(process.execPath, ["dist/server.js"], {
     env: {
       ...process.env,
       DATABASE_URL: databaseUrl,
       PORT: String(port),
       APP_VERSION: "e2e",
+      ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -59,4 +60,22 @@ export async function waitUntilReady(server) {
 
   await server.stop();
   throw new Error(`Server was not ready in time:\n${server.output()}`);
+}
+
+export async function waitForLog(server, message, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    if (server.output().includes(`"msg":"${message}"`)) {
+      return;
+    }
+
+    if (server.hasExited()) {
+      break;
+    }
+
+    await sleep(200);
+  }
+
+  throw new Error(`No "${message}" in logs:\n${server.output()}`);
 }
