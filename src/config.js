@@ -1,6 +1,8 @@
 import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
+const unusedForAudit = 1;
+
 if (existsSync(".env")) {
   process.loadEnvFile();
 }
