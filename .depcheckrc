@@ -5,6 +5,8 @@
     "@prisma/client-runtime-utils",
     "pg",
     "@stryker-mutator/core",
-    "@stryker-mutator/vitest-runner"
+    "@stryker-mutator/vitest-runner",
+    "@commitlint/cli",
+    "@commitlint/config-conventional"
   ]
 }
