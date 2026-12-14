@@ -1,7 +1,7 @@
 import { getUser } from "../../shared/context.js";
 import { NotFoundError } from "../../shared/errors.js";
 
-const optionalTextFields = ["species", "location"];
+const optionalTextFields = ["species"];
 
 function blankToNull(value) {
   return typeof value === "string" && value.trim() === "" ? null : value;
