@@ -8,7 +8,7 @@ const serializers = {
 };
 
 export function createLoggers(level = "info") {
-  const root = pino({ level, serializers });
+  const root = pino({ level, serializers }, pino.destination({ sync: true }));
   const startupId = `startup-${randomUUID()}`;
 
   return {
