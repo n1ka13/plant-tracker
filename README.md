@@ -34,14 +34,15 @@ API для трекінгу догляду за кімнатними росли�
 - Node.js, JavaScript, Fastify, pino
 - PostgreSQL 17 у Docker, Prisma 7
 - Vitest
-- ESLint, Prettier, husky, esbuild
-- depcheck, dependency-cruiser
+- GitHub Actions, Docker, Render (staging), Neon (PostgreSQL для staging)
 
 ## Структура репозиторію
 
 - `src/` — код застосунку
-- `prisma/` — схема БД, міграції і seed
+- `prisma/` — схема БД, міграції, скрипти даних (`data-migrations/`), індекси (`indexes/`) і seed
 - `docker-compose.yml` — PostgreSQL для локальної розробки
+- `Dockerfile` — образ для staging і prod
+- `.github/workflows/` — CI
 - `standards/` — інженерні стандарти: формат spec, ADR, Definition of Done, перелік перевірок
 - `docs/adr/` — архітектурні рішення
 - `docs/audits/labN/` — аудити лабораторних
@@ -68,7 +69,7 @@ make seed
 
 ## Запуск
 
-Потрібні Node.js 20.19+, make (на Mac він уже є) і запущена база (див. вище).
+Потрібні Node.js 26 (версія в `.nvmrc`), make (на Mac він уже є) і запущена база (див. вище).
 
 ```bash
 npm install
@@ -80,7 +81,7 @@ make run
 На старті сервер підключається до бази: до 5 спроб з паузою 1 с. Якщо жодна не вдалася, сервер завершується з кодом 1. Сервер запускається на `http://localhost:3000`.
 
 - `GET /health` — чи працює сервер, базу не перевіряє
-- `GET /version` — версія застосунку: значення `APP_VERSION`, а якщо змінна не задана — sha коміта
+- `GET /version` — версія застосунку: значення `APP_VERSION`, на Render — повний sha задеплоєного коміта (`RENDER_GIT_COMMIT`), інакше короткий sha коміта
 
 Якщо база стає недоступною під час роботи, запити до неї отримують `503`. Коли база повертається, сервер працює далі без перезапуску.
 
@@ -107,7 +108,7 @@ grep '"bpId":"<id>"' <файл з логами>
 make check
 ```
 
-Команда запускає формат, лінтер, unit-тести (разом зі smoke-тестом) і збірку. Ці ж перевірки автоматично запускає git-hook перед кожним комітом (див. `standards/checks.md`). База для них не потрібна. Щоб автоматично виправити форматування, запусти `npm run format`.
+Команда запускає формат, лінтер, unit-тести (разом зі smoke-тестом) і збірку. Ці ж перевірки автоматично запускає git-hook перед кожним комітом (див. `standards/checks.md`). Ще один хук перевіряє, що повідомлення коміту відповідає Conventional Commits. База для них не потрібна. Щоб автоматично виправити форматування, запусти `npm run format`.
 
 ## Тести
 
@@ -139,3 +140,30 @@ make audit
 ```
 
 depcheck шукає зайві пакети, а dependency-cruiser перевіряє, що модулі залежать один від одного тільки так, як описано в `spec.md`.
+
+## CI/CD
+
+На кожен PR у `main` і push у `main` GitHub Actions запускає `commitlint`, `make check`, `make audit` і `make test`. Змерджити PR можна тільки з зеленим CI.
+
+Staging: https://plant-tracker-staging.onrender.com (Render, база Neon). Кожен коміт у `main` після зеленого CI деплоїться автоматично. Безкоштовний сервіс засинає без запитів, тож перший запит після паузи може чекати до хвилини.
+
+Контейнер на старті (`MIGRATE_ON_START=true` у `Dockerfile`):
+
+1. застосовує міграції структури;
+2. виконує скрипти даних;
+3. робить seed, якщо `SEED_ON_START=true` (тільки staging);
+4. відкриває порт;
+5. у фоні будує індекси.
+
+Детальніше — у `spec.md`, розділ 10, і ADR 0009–0011.
+
+Перевірити образ локально на тестовій базі:
+
+```bash
+make test-db
+docker build -t plant-tracker .
+docker run --rm -p 3200:3000 \
+  -e DATABASE_URL=postgresql://plant:plant@host.docker.internal:55433/plant_tracker_test \
+  -e SEED_ON_START=true \
+  plant-tracker
+```
