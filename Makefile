@@ -1,7 +1,7 @@
 TEST_DATABASE_URL ?= postgresql://plant:plant@localhost:55433/plant_tracker_test
 export TEST_DATABASE_URL
 LOAD_DATABASE_URL ?= postgresql://plant:plant@localhost:55432/plant_tracker_load
-.PHONY: check run build audit db-up migrate seed test test-db mutation load-db load profile
+.PHONY: check run build audit db-up migrate seed test test-db mutation load-db load profile explain
 check:
 	npm run format:check
 	npm run lint
@@ -45,3 +45,7 @@ load: build load-db
 	DATABASE_URL=$(LOAD_DATABASE_URL) node scripts/load/run.js $(SCENARIOS)
 profile: load-db
 	DATABASE_URL=$(LOAD_DATABASE_URL) node scripts/load/run.js --profile $(or $(SCENARIOS),n2)
+explain: load-db
+	mkdir -p docs/audits/lab5/explain
+	docker compose exec -T db psql -U plant -d plant_tracker_load -v ON_ERROR_STOP=1 -v today=$$(TZ=Europe/Kyiv date +%F) < scripts/load/explain.sql > /dev/null
+	docker compose exec -T db psql -U plant -d plant_tracker_load -v ON_ERROR_STOP=1 -v today=$$(TZ=Europe/Kyiv date +%F) < scripts/load/explain.sql | sed -E 's/\{[0-9,]{40,}\}/{…}/' | tee docs/audits/lab5/explain/$$(git rev-parse --short HEAD).txt
