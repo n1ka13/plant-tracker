@@ -4,7 +4,7 @@
    make load: збираються p50/p95/p99, по 5 повторів для кожного сценарію, розраховується розкид, результат прив'язаний до sha через /version
    make explain: для запитів модуля overview виконується explain analyze
    make profile: збираються дані по CPU, використанню памʼяті, затримкам event loop та часу виконання запитів до бази даних
-   Модуль overview винесено в бібліотеку packages/overview на typescript, через DI передаються база і годинник
+   Модуль overview винесено в бібліотеку packages/overview на typescript, через DI передаються сховище і календар
    Визначено і виправлено боттлнек: тепер overview читає дані одним запитом замість трьох в транзакції
    Прописано бюджети р95 у scripts/load/budgets.json, make load падає якщо бюджети перевищено
 
@@ -51,4 +51,4 @@ ADR 0013, читання даних
    make load-db: база з однаковими даними
    make load: сценарії Н1–Н3 (приблизно 20 хвилин), результат у docs/audits/lab5/load/<sha>.md, при перевищенні бюджетів p95 код 1
    make profile: профіль Н2 (або SCENARIOS=n3), make explain: EXPLAIN запитів overview
-   /version на staging після мерджу PR #12: 3d1992c, збігається з main
+   /version на staging після мерджу PR #12: показав 3d1992c
