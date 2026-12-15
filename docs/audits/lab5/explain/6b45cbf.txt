@@ -1,0 +1,108 @@
+== Кількість рядків
+ users | plants | care_events 
+-------+--------+-------------
+   203 |   7218 |      617023
+
+== Пробні користувачі
+ userId | plants | care_events 
+--------+--------+-------------
+   2010 |     10 |         881
+   2100 |    100 |        7988
+   2500 |    500 |       43160
+
+== Індекси
+ table_name |           index_name            |  size  
+------------+---------------------------------+--------
+ CareEvent  | CareEvent_pkey                  | 13 MB
+ CareEvent  | CareEvent_plantId_date_id_idx   | 19 MB
+ CareEvent  | CareEvent_plantId_type_date_key | 19 MB
+ Plant      | Plant_pkey                      | 176 kB
+ Plant      | Plant_userId_idx                | 72 kB
+ User       | User_pkey                       | 16 kB
+
+Output format is unaligned.
+== З1. Користувач (2500)
+QUERY PLAN
+Limit  (cost=0.00..4.54 rows=1 width=14) (actual time=0.009..0.009 rows=1 loops=1)
+  Buffers: shared hit=2
+  ->  Seq Scan on "User"  (cost=0.00..4.54 rows=1 width=14) (actual time=0.008..0.008 rows=1 loops=1)
+        Filter: (id = 2500)
+        Rows Removed by Filter: 202
+        Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=3
+Planning Time: 0.014 ms
+Execution Time: 0.012 ms
+== З11. Рослини користувача (2500)
+QUERY PLAN
+Sort  (cost=45.45..46.70 rows=500 width=76) (actual time=0.061..0.076 rows=500 loops=1)
+  Sort Key: id
+  Sort Method: quicksort  Memory: 70kB
+  Buffers: shared hit=9
+  ->  Index Scan using "Plant_userId_idx" on "Plant"  (cost=0.28..23.03 rows=500 width=76) (actual time=0.004..0.036 rows=500 loops=1)
+        Index Cond: ("userId" = 2500)
+        Buffers: shared hit=9
+Planning:
+  Buffers: shared hit=18
+Planning Time: 0.023 ms
+Execution Time: 0.093 ms
+== З12. Останні дати, 10 рослин (2010)
+QUERY PLAN
+GroupAggregate  (cost=0.42..1793.39 rows=1069 width=12) (actual time=0.021..0.143 rows=15 loops=1)
+  Group Key: "plantId", type
+  Buffers: shared hit=13
+  ->  Index Only Scan using "CareEvent_plantId_type_date_key" on "CareEvent"  (cost=0.42..1774.37 rows=1111 width=12) (actual time=0.007..0.092 rows=881 loops=1)
+        Index Cond: ("plantId" = ANY ('{…}'::integer[]))
+        Heap Fetches: 881
+        Buffers: shared hit=13
+Planning:
+  Buffers: shared hit=17
+Planning Time: 0.042 ms
+Execution Time: 0.153 ms
+== З12. Останні дати, 100 рослин (2100)
+QUERY PLAN
+HashAggregate  (cost=4627.99..4693.00 rows=6501 width=12) (actual time=1.368..1.399 rows=164 loops=1)
+  Group Key: "plantId", type
+  Batches: 1  Memory Usage: 225kB
+  Buffers: shared hit=85
+  ->  Bitmap Heap Scan on "CareEvent"  (cost=502.16..4563.05 rows=8659 width=12) (actual time=0.186..0.620 rows=7988 loops=1)
+        Recheck Cond: ("plantId" = ANY ('{…}'::integer[]))
+        Heap Blocks: exact=52
+        Buffers: shared hit=85
+        ->  Bitmap Index Scan on "CareEvent_plantId_date_id_idx"  (cost=0.00..499.75 rows=8659 width=0) (actual time=0.180..0.180 rows=7988 loops=1)
+              Index Cond: ("plantId" = ANY ('{…}'::integer[]))
+              Buffers: shared hit=33
+Planning:
+  Buffers: shared hit=2
+Planning Time: 0.084 ms
+Execution Time: 1.412 ms
+== З12. Останні дати, 500 рослин (2500)
+QUERY PLAN
+HashAggregate  (cost=7255.38..7390.20 rows=13482 width=12) (actual time=7.402..7.499 rows=808 loops=1)
+  Group Key: "plantId", type
+  Batches: 1  Memory Usage: 465kB
+  Buffers: shared hit=445
+  ->  Bitmap Heap Scan on "CareEvent"  (cost=2358.98..6933.58 rows=42907 width=12) (actual time=1.011..3.373 rows=43160 loops=1)
+        Recheck Cond: ("plantId" = ANY ('{…}'::integer[]))
+        Heap Blocks: exact=276
+        Buffers: shared hit=445
+        ->  Bitmap Index Scan on "CareEvent_plantId_date_id_idx"  (cost=0.00..2347.00 rows=42907 width=0) (actual time=0.989..0.989 rows=43160 loops=1)
+              Index Cond: ("plantId" = ANY ('{…}'::integer[]))
+              Buffers: shared hit=169
+Planning:
+  Buffers: shared hit=2
+Planning Time: 0.340 ms
+Execution Time: 7.536 ms
+== З13. Відмітки за 30 днів, 500 рослин (2500)
+QUERY PLAN
+HashAggregate  (cost=5203.35..5224.47 rows=2112 width=16) (actual time=0.882..0.947 rows=783 loops=1)
+  Group Key: "plantId", type
+  Batches: 1  Memory Usage: 177kB
+  Buffers: shared hit=851
+  ->  Index Scan using "CareEvent_plantId_date_id_idx" on "CareEvent"  (cost=0.42..5186.22 rows=2284 width=8) (actual time=0.012..0.628 rows=2319 loops=1)
+        Index Cond: (("plantId" = ANY ('{…}'::integer[])) AND (date >= '2026-11-16'::date) AND (date <= '2026-12-15'::date))
+        Buffers: shared hit=851
+Planning:
+  Buffers: shared hit=13
+Planning Time: 0.382 ms
+Execution Time: 0.977 ms

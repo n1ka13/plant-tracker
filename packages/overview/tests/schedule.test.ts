@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { createZonedCalendar } from "../src/calendar.ts";
 import {
   dueItems,
   findFor,
   overdueItems,
   todayItems,
-} from "../../src/modules/overview/overview.schedule.js";
+} from "../src/schedule.ts";
+import type {
+  CareType,
+  DueItem,
+  LastCare,
+  OverviewPlant,
+} from "../src/types.ts";
 
-function plant(overrides) {
+const kyiv = createZonedCalendar("Europe/Kyiv");
+
+function plant(overrides: Partial<OverviewPlant> = {}): OverviewPlant {
   return {
     id: 1,
     name: "Монстера",
@@ -17,12 +26,12 @@ function plant(overrides) {
   };
 }
 
-function item(plantId, type, dueDate) {
+function item(plantId: number, type: CareType, dueDate: string): DueItem {
   return { plantId, plantName: `plant ${plantId}`, type, dueDate };
 }
 
 describe("findFor", () => {
-  const items = [
+  const items: { plantId: number; type: CareType; count: number }[] = [
     { plantId: 1, type: "water", count: 3 },
     { plantId: 1, type: "fertilize", count: 1 },
     { plantId: 2, type: "water", count: 5 },
@@ -41,11 +50,13 @@ describe("findFor", () => {
 
 describe("dueItems", () => {
   it("returns nothing when there are no plants", () => {
-    expect(dueItems([], [])).toEqual([]);
+    expect(dueItems([], [], kyiv)).toEqual([]);
   });
 
   it("skips fertilizing when the interval is null", () => {
-    expect(dueItems([plant({ fertilizingIntervalDays: null })], [])).toEqual([
+    expect(
+      dueItems([plant({ fertilizingIntervalDays: null })], [], kyiv),
+    ).toEqual([
       {
         plantId: 1,
         plantName: "Монстера",
@@ -56,7 +67,9 @@ describe("dueItems", () => {
   });
 
   it("uses the creation date for every type without care events", () => {
-    expect(dueItems([plant({ fertilizingIntervalDays: 30 })], [])).toEqual([
+    expect(
+      dueItems([plant({ fertilizingIntervalDays: 30 })], [], kyiv),
+    ).toEqual([
       {
         plantId: 1,
         plantName: "Монстера",
@@ -79,7 +92,11 @@ describe("dueItems", () => {
   ])(
     "takes the creation date in Kyiv: $createdAt → $dueDate",
     ({ createdAt, dueDate }) => {
-      const [water] = dueItems([plant({ createdAt: new Date(createdAt) })], []);
+      const [water] = dueItems(
+        [plant({ createdAt: new Date(createdAt) })],
+        [],
+        kyiv,
+      );
 
       expect(water.dueDate).toBe(dueDate);
     },
@@ -97,6 +114,7 @@ describe("dueItems", () => {
       const [water] = dueItems(
         [plant({ wateringIntervalDays: interval })],
         [{ plantId: 1, type: "water", date: last }],
+        kyiv,
       );
 
       expect(water.dueDate).toBe(dueDate);
@@ -108,12 +126,12 @@ describe("dueItems", () => {
       plant({ id: 1, fertilizingIntervalDays: 30 }),
       plant({ id: 2, name: "Фікус", wateringIntervalDays: 3 }),
     ];
-    const lastDates = [
+    const lastDates: LastCare[] = [
       { plantId: 1, type: "water", date: "2026-12-03" },
       { plantId: 2, type: "fertilize", date: "2026-12-02" },
     ];
 
-    expect(dueItems(plants, lastDates)).toEqual([
+    expect(dueItems(plants, lastDates, kyiv)).toEqual([
       {
         plantId: 1,
         plantName: "Монстера",

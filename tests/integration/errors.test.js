@@ -35,7 +35,7 @@ describe("database unavailable", () => {
       request: () =>
         nika.post("/plants", { name: "Фікус", wateringIntervalDays: 3 }),
     },
-    { name: "a transaction", request: () => nika.get("/overview/today") },
+    { name: "the overview read", request: () => nika.get("/overview/today") },
   ])(
     "returns 503 for $name when the connection is refused",
     async ({ request }) => {

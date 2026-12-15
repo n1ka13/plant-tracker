@@ -1,0 +1,248 @@
+== Кількість рядків
+ users | plants | care_events 
+-------+--------+-------------
+   203 |   7218 |      617023
+
+== Пробні користувачі
+ userId | plants | care_events 
+--------+--------+-------------
+   2010 |     10 |         881
+   2100 |    100 |        7988
+   2500 |    500 |       43160
+
+== Індекси
+ table_name |           index_name            |  size  
+------------+---------------------------------+--------
+ CareEvent  | CareEvent_pkey                  | 13 MB
+ CareEvent  | CareEvent_plantId_date_id_idx   | 19 MB
+ CareEvent  | CareEvent_plantId_type_date_key | 19 MB
+ Plant      | Plant_pkey                      | 176 kB
+ Plant      | Plant_userId_idx                | 72 kB
+ User       | User_pkey                       | 16 kB
+
+Output format is unaligned.
+== З1. Користувач (2500)
+QUERY PLAN
+Limit  (cost=0.00..4.54 rows=1 width=14) (actual time=0.011..0.011 rows=1 loops=1)
+  Buffers: shared hit=2
+  ->  Seq Scan on "User"  (cost=0.00..4.54 rows=1 width=14) (actual time=0.011..0.011 rows=1 loops=1)
+        Filter: (id = 2500)
+        Rows Removed by Filter: 202
+        Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=3
+Planning Time: 0.015 ms
+Execution Time: 0.016 ms
+== Було: рослини користувача (2500)
+QUERY PLAN
+Sort  (cost=45.45..46.70 rows=500 width=76) (actual time=0.075..0.093 rows=500 loops=1)
+  Sort Key: id
+  Sort Method: quicksort  Memory: 70kB
+  Buffers: shared hit=9
+  ->  Index Scan using "Plant_userId_idx" on "Plant"  (cost=0.28..23.03 rows=500 width=76) (actual time=0.006..0.039 rows=500 loops=1)
+        Index Cond: ("userId" = 2500)
+        Buffers: shared hit=9
+Planning:
+  Buffers: shared hit=18
+Planning Time: 0.029 ms
+Execution Time: 0.110 ms
+== Було: останні дати, 10 рослин (2010)
+QUERY PLAN
+GroupAggregate  (cost=0.42..1408.50 rows=817 width=12) (actual time=0.022..0.140 rows=15 loops=1)
+  Group Key: "plantId", type
+  Buffers: shared hit=13
+  ->  Index Only Scan using "CareEvent_plantId_type_date_key" on "CareEvent"  (cost=0.42..1394.02 rows=841 width=12) (actual time=0.009..0.090 rows=881 loops=1)
+        Index Cond: ("plantId" = ANY ('{…}'::integer[]))
+        Heap Fetches: 881
+        Buffers: shared hit=13
+Planning:
+  Buffers: shared hit=17
+Planning Time: 0.056 ms
+Execution Time: 0.157 ms
+== Було: останні дати, 100 рослин (2100)
+QUERY PLAN
+HashAggregate  (cost=4620.15..4683.89 rows=6374 width=12) (actual time=1.332..1.362 rows=164 loops=1)
+  Group Key: "plantId", type
+  Batches: 1  Memory Usage: 225kB
+  Buffers: shared hit=85
+  ->  Bitmap Heap Scan on "CareEvent"  (cost=499.85..4557.05 rows=8413 width=12) (actual time=0.170..0.595 rows=7988 loops=1)
+        Recheck Cond: ("plantId" = ANY ('{…}'::integer[]))
+        Heap Blocks: exact=52
+        Buffers: shared hit=85
+        ->  Bitmap Index Scan on "CareEvent_plantId_date_id_idx"  (cost=0.00..497.50 rows=8413 width=0) (actual time=0.164..0.164 rows=7988 loops=1)
+              Index Cond: ("plantId" = ANY ('{…}'::integer[]))
+              Buffers: shared hit=33
+Planning:
+  Buffers: shared hit=2
+Planning Time: 0.098 ms
+Execution Time: 1.375 ms
+== Було: останні дати, 500 рослин (2500)
+QUERY PLAN
+HashAggregate  (cost=7261.25..7396.78 rows=13553 width=12) (actual time=7.770..7.871 rows=808 loops=1)
+  Group Key: "plantId", type
+  Batches: 1  Memory Usage: 465kB
+  Buffers: shared hit=445
+  ->  Bitmap Heap Scan on "CareEvent"  (cost=2359.04..6937.52 rows=43165 width=12) (actual time=1.005..3.518 rows=43160 loops=1)
+        Recheck Cond: ("plantId" = ANY ('{…}'::integer[]))
+        Heap Blocks: exact=276
+        Buffers: shared hit=445
+        ->  Bitmap Index Scan on "CareEvent_plantId_date_id_idx"  (cost=0.00..2347.00 rows=43165 width=0) (actual time=0.983..0.983 rows=43160 loops=1)
+              Index Cond: ("plantId" = ANY ('{…}'::integer[]))
+              Buffers: shared hit=169
+Planning:
+  Buffers: shared hit=2
+Planning Time: 0.326 ms
+Execution Time: 7.905 ms
+== Було: відмітки за 30 днів, 500 рослин (2500)
+QUERY PLAN
+HashAggregate  (cost=5210.45..5231.63 rows=2118 width=16) (actual time=0.917..0.987 rows=783 loops=1)
+  Group Key: "plantId", type
+  Batches: 1  Memory Usage: 177kB
+  Buffers: shared hit=851
+  ->  Index Scan using "CareEvent_plantId_date_id_idx" on "CareEvent"  (cost=0.42..5193.27 rows=2290 width=8) (actual time=0.010..0.651 rows=2319 loops=1)
+        Index Cond: (("plantId" = ANY ('{…}'::integer[])) AND (date >= '2026-11-16'::date) AND (date <= '2026-12-15'::date))
+        Buffers: shared hit=851
+Planning:
+  Buffers: shared hit=13
+Planning Time: 0.391 ms
+Execution Time: 1.017 ms
+== З11. Огляд одним запитом, 10 рослин (2010)
+QUERY PLAN
+Sort  (cost=43.10..43.12 rows=7 width=46) (actual time=0.060..0.061 rows=10 loops=1)
+  Sort Key: p.id
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=78
+  ->  Index Scan using "Plant_userId_idx" on "Plant" p  (cost=0.28..43.00 rows=7 width=46) (actual time=0.015..0.056 rows=10 loops=1)
+        Index Cond: ("userId" = 2010)
+        Buffers: shared hit=78
+        SubPlan 2
+          ->  Result  (cost=2.28..2.29 rows=1 width=4) (actual time=0.003..0.003 rows=1 loops=10)
+                Buffers: shared hit=40
+                InitPlan 1
+                  ->  Limit  (cost=0.42..2.28 rows=1 width=4) (actual time=0.003..0.003 rows=1 loops=10)
+                        Buffers: shared hit=40
+                        ->  Index Only Scan Backward using "CareEvent_plantId_type_date_key" on "CareEvent" e  (cost=0.42..135.88 rows=73 width=4) (actual time=0.003..0.003 rows=1 loops=10)
+                              Index Cond: (("plantId" = p.id) AND (type = 'water'::"CareType"))
+                              Heap Fetches: 10
+                              Buffers: shared hit=40
+        SubPlan 4
+          ->  Result  (cost=2.64..2.65 rows=1 width=4) (actual time=0.002..0.002 rows=1 loops=10)
+                Buffers: shared hit=35
+                InitPlan 3
+                  ->  Limit  (cost=0.42..2.64 rows=1 width=4) (actual time=0.001..0.001 rows=0 loops=10)
+                        Buffers: shared hit=35
+                        ->  Index Only Scan Backward using "CareEvent_plantId_type_date_key" on "CareEvent" e_1  (cost=0.42..31.46 rows=14 width=4) (actual time=0.001..0.001 rows=0 loops=10)
+                              Index Cond: (("plantId" = p.id) AND (type = 'fertilize'::"CareType"))
+                              Heap Fetches: 5
+                              Buffers: shared hit=35
+Planning:
+  Buffers: shared hit=5
+Planning Time: 0.079 ms
+Execution Time: 0.071 ms
+== З11. Огляд одним запитом, 100 рослин (2100)
+QUERY PLAN
+Sort  (cost=508.56..508.81 rows=100 width=46) (actual time=0.485..0.489 rows=100 loops=1)
+  Sort Key: p.id
+  Sort Method: quicksort  Memory: 31kB
+  Buffers: shared hit=769
+  ->  Index Scan using "Plant_userId_idx" on "Plant" p  (cost=0.28..505.24 rows=100 width=46) (actual time=0.009..0.471 rows=100 loops=1)
+        Index Cond: ("userId" = 2100)
+        Buffers: shared hit=769
+        SubPlan 2
+          ->  Result  (cost=2.28..2.29 rows=1 width=4) (actual time=0.003..0.003 rows=1 loops=100)
+                Buffers: shared hit=400
+                InitPlan 1
+                  ->  Limit  (cost=0.42..2.28 rows=1 width=4) (actual time=0.003..0.003 rows=1 loops=100)
+                        Buffers: shared hit=400
+                        ->  Index Only Scan Backward using "CareEvent_plantId_type_date_key" on "CareEvent" e  (cost=0.42..135.88 rows=73 width=4) (actual time=0.002..0.002 rows=1 loops=100)
+                              Index Cond: (("plantId" = p.id) AND (type = 'water'::"CareType"))
+                              Heap Fetches: 100
+                              Buffers: shared hit=400
+        SubPlan 4
+          ->  Result  (cost=2.64..2.65 rows=1 width=4) (actual time=0.001..0.001 rows=1 loops=100)
+                Buffers: shared hit=364
+                InitPlan 3
+                  ->  Limit  (cost=0.42..2.64 rows=1 width=4) (actual time=0.001..0.001 rows=1 loops=100)
+                        Buffers: shared hit=364
+                        ->  Index Only Scan Backward using "CareEvent_plantId_type_date_key" on "CareEvent" e_1  (cost=0.42..31.46 rows=14 width=4) (actual time=0.001..0.001 rows=1 loops=100)
+                              Index Cond: (("plantId" = p.id) AND (type = 'fertilize'::"CareType"))
+                              Heap Fetches: 64
+                              Buffers: shared hit=364
+Planning Time: 0.050 ms
+Execution Time: 0.499 ms
+== З11. Огляд одним запитом, 500 рослин (2500)
+QUERY PLAN
+Sort  (cost=2516.47..2517.72 rows=500 width=46) (actual time=2.281..2.297 rows=500 loops=1)
+  Sort Key: p.id
+  Sort Method: quicksort  Memory: 56kB
+  Buffers: shared hit=3817
+  ->  Index Scan using "Plant_userId_idx" on "Plant" p  (cost=0.28..2494.06 rows=500 width=46) (actual time=0.014..2.220 rows=500 loops=1)
+        Index Cond: ("userId" = 2500)
+        Buffers: shared hit=3817
+        SubPlan 2
+          ->  Result  (cost=2.28..2.29 rows=1 width=4) (actual time=0.003..0.003 rows=1 loops=500)
+                Buffers: shared hit=2000
+                InitPlan 1
+                  ->  Limit  (cost=0.42..2.28 rows=1 width=4) (actual time=0.002..0.002 rows=1 loops=500)
+                        Buffers: shared hit=2000
+                        ->  Index Only Scan Backward using "CareEvent_plantId_type_date_key" on "CareEvent" e  (cost=0.42..135.88 rows=73 width=4) (actual time=0.002..0.002 rows=1 loops=500)
+                              Index Cond: (("plantId" = p.id) AND (type = 'water'::"CareType"))
+                              Heap Fetches: 500
+                              Buffers: shared hit=2000
+        SubPlan 4
+          ->  Result  (cost=2.64..2.65 rows=1 width=4) (actual time=0.001..0.001 rows=1 loops=500)
+                Buffers: shared hit=1808
+                InitPlan 3
+                  ->  Limit  (cost=0.42..2.64 rows=1 width=4) (actual time=0.001..0.001 rows=1 loops=500)
+                        Buffers: shared hit=1808
+                        ->  Index Only Scan Backward using "CareEvent_plantId_type_date_key" on "CareEvent" e_1  (cost=0.42..31.46 rows=14 width=4) (actual time=0.001..0.001 rows=1 loops=500)
+                              Index Cond: (("plantId" = p.id) AND (type = 'fertilize'::"CareType"))
+                              Heap Fetches: 308
+                              Buffers: shared hit=1808
+Planning Time: 0.065 ms
+Execution Time: 2.321 ms
+== З12. Статистика одним запитом, 500 рослин (2500)
+QUERY PLAN
+Sort  (cost=13647.72..13648.97 rows=500 width=54) (actual time=3.589..3.605 rows=500 loops=1)
+  Sort Key: p.id
+  Sort Method: quicksort  Memory: 61kB
+  Buffers: shared hit=7607
+  ->  Index Scan using "Plant_userId_idx" on "Plant" p  (cost=0.28..13625.31 rows=500 width=54) (actual time=0.019..3.524 rows=500 loops=1)
+        Index Cond: ("userId" = 2500)
+        Buffers: shared hit=7607
+        SubPlan 2
+          ->  Result  (cost=2.28..2.29 rows=1 width=4) (actual time=0.002..0.002 rows=1 loops=500)
+                Buffers: shared hit=2000
+                InitPlan 1
+                  ->  Limit  (cost=0.42..2.28 rows=1 width=4) (actual time=0.002..0.002 rows=1 loops=500)
+                        Buffers: shared hit=2000
+                        ->  Index Only Scan Backward using "CareEvent_plantId_type_date_key" on "CareEvent" e  (cost=0.42..135.88 rows=73 width=4) (actual time=0.002..0.002 rows=1 loops=500)
+                              Index Cond: (("plantId" = p.id) AND (type = 'water'::"CareType"))
+                              Heap Fetches: 500
+                              Buffers: shared hit=2000
+        SubPlan 4
+          ->  Result  (cost=2.64..2.65 rows=1 width=4) (actual time=0.001..0.001 rows=1 loops=500)
+                Buffers: shared hit=1808
+                InitPlan 3
+                  ->  Limit  (cost=0.42..2.64 rows=1 width=4) (actual time=0.001..0.001 rows=1 loops=500)
+                        Buffers: shared hit=1808
+                        ->  Index Only Scan Backward using "CareEvent_plantId_type_date_key" on "CareEvent" e_1  (cost=0.42..31.46 rows=14 width=4) (actual time=0.001..0.001 rows=1 loops=500)
+                              Index Cond: (("plantId" = p.id) AND (type = 'fertilize'::"CareType"))
+                              Heap Fetches: 308
+                              Buffers: shared hit=1808
+        SubPlan 5
+          ->  Aggregate  (cost=13.78..13.80 rows=1 width=4) (actual time=0.002..0.002 rows=1 loops=500)
+                Buffers: shared hit=2006
+                ->  Index Only Scan using "CareEvent_plantId_type_date_key" on "CareEvent" e_2  (cost=0.42..13.77 rows=4 width=0) (actual time=0.001..0.001 rows=4 loops=500)
+                      Index Cond: (("plantId" = p.id) AND (type = 'water'::"CareType") AND (date >= '2026-11-16'::date) AND (date <= '2026-12-15'::date))
+                      Heap Fetches: 1936
+                      Buffers: shared hit=2006
+        SubPlan 6
+          ->  Aggregate  (cost=8.45..8.46 rows=1 width=4) (actual time=0.001..0.001 rows=1 loops=500)
+                Buffers: shared hit=1784
+                ->  Index Only Scan using "CareEvent_plantId_type_date_key" on "CareEvent" e_3  (cost=0.42..8.45 rows=1 width=0) (actual time=0.001..0.001 rows=1 loops=500)
+                      Index Cond: (("plantId" = p.id) AND (type = 'fertilize'::"CareType") AND (date >= '2026-11-16'::date) AND (date <= '2026-12-15'::date))
+                      Heap Fetches: 383
+                      Buffers: shared hit=1784
+Planning Time: 0.094 ms
+Execution Time: 3.636 ms

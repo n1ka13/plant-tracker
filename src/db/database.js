@@ -14,7 +14,6 @@ const unavailableCodes = new Set([
   "P1008",
   "P1017",
   "P2024",
-  "P2028",
   "ECONNREFUSED",
   "ECONNRESET",
   "ETIMEDOUT",
@@ -86,23 +85,7 @@ export function createDatabase(databaseUrl) {
     connectionString: databaseUrl,
     connectionTimeoutMillis: connectionTimeoutMs,
   });
-  const client = new PrismaClient({ adapter }).$extends(queryLogging);
-
-  async function transaction(callback, options) {
-    try {
-      return await client.$transaction(callback, options);
-    } catch (error) {
-      if (!(error instanceof DatabaseUnavailableError)) {
-        getLogger()?.error({ err: error }, "db transaction failed");
-      }
-      throw toDatabaseError(error);
-    }
-  }
-
-  return new Proxy(client, {
-    get: (target, property) =>
-      property === "$transaction" ? transaction : Reflect.get(target, property),
-  });
+  return new PrismaClient({ adapter }).$extends(queryLogging);
 }
 
 export async function connectDatabase(db) {

@@ -32,6 +32,7 @@ API для трекінгу догляду за кімнатними росли�
 ## Стек
 
 - Node.js, JavaScript, Fastify, pino
+- TypeScript у бібліотеці `packages/overview` (перевірка типів `tsc`)
 - PostgreSQL 17 у Docker, Prisma 7
 - Vitest
 - GitHub Actions, Docker, Render (staging), Neon (PostgreSQL для staging)
@@ -39,6 +40,8 @@ API для трекінгу догляду за кімнатними росли�
 ## Структура репозиторію
 
 - `src/` — код застосунку
+- `packages/overview/` — бібліотека `@plant-tracker/overview` на TypeScript: розрахунки «сьогодні», «прострочено» і статистики (spec, розділ 3)
+- `scripts/load/` — генератор даних, навантажувальний тест, профіль і EXPLAIN (spec, розділ 11)
 - `prisma/` — схема БД, міграції, скрипти даних (`data-migrations/`), індекси (`indexes/`) і seed
 - `docker-compose.yml` — PostgreSQL для локальної розробки
 - `Dockerfile` — образ для staging і prod
@@ -139,7 +142,25 @@ make mutation
 make audit
 ```
 
-depcheck шукає зайві пакети, а dependency-cruiser перевіряє, що модулі залежать один від одного тільки так, як описано в `spec.md`.
+depcheck шукає зайві пакети, а dependency-cruiser перевіряє, що модулі залежать один від одного тільки так, як описано в `spec.md`, і що бібліотека `packages/overview` не імпортує нічого із застосунку.
+
+## Навантаження і продуктивність
+
+Потрібен запущений Docker. Усе працює з окремою базою `plant_tracker_load` на порту 55432, робоча база не змінюється.
+
+```bash
+make load-db
+make load
+make profile
+make explain
+```
+
+- `make load-db` — створює базу заново і заповнює її однаковими даними: 203 користувачі, 7 218 рослин, ~617 тис. відміток (генератор з фіксованим seed, дати від сьогодні);
+- `make load` — збирає сервер, запускає його на порту 3100 і проганяє сценарії Н1–Н3 (5 повторів по 3 + 10 с, разом приблизно 20 хвилин). Результати з p50/p95/p99 — у `docs/audits/lab5/load/<sha>.md`. Якщо p95 перевищує бюджет зі `scripts/load/budgets.json`, команда завершується з кодом 1. Частину сценаріїв можна запустити так: `make load SCENARIOS=n3`;
+- `make profile` — те саме для Н2 (або `SCENARIOS=n3`) з CPU-профайлером: CPU, пам'ять, затримка event loop, частка часу на БД. Звіт — у `docs/audits/lab5/profile/`;
+- `make explain` — `EXPLAIN (ANALYZE, BUFFERS)` запитів overview, звіт — у `docs/audits/lab5/explain/`.
+
+На Mac, щоб він не заснув під час довгого прогону: `caffeinate -dimsu make load`. Сценарії і бюджети описано в `spec.md`, розділ 11.
 
 ## CI/CD
 

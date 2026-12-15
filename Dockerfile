@@ -2,6 +2,7 @@ FROM node:26-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json prisma.config.js ./
 COPY prisma ./prisma
+COPY packages ./packages
 RUN npm pkg delete scripts.prepare && npm ci
 COPY src ./src
 RUN npm run build
@@ -15,6 +16,7 @@ ENV NODE_ENV=production
 ENV MIGRATE_ON_START=true
 COPY package.json package-lock.json prisma.config.js ./
 COPY prisma ./prisma
+COPY packages ./packages
 RUN npm pkg delete scripts.prepare && npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 USER node
