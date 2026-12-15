@@ -14,7 +14,8 @@
     "audit:unused": "depcheck",
     "audit:modules": "depcruise src --config .dependency-cruiser.cjs",
     "prepare": "husky",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "typecheck": "tsc -p ."
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -39,10 +40,14 @@
     "globals": "^17.15.0",
     "husky": "^9.1.7",
     "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
     "prisma@7.10.1": true,
     "@prisma/engines@7.10.1": true
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ]
 }

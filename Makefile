@@ -5,6 +5,7 @@ LOAD_DATABASE_URL ?= postgresql://plant:plant@localhost:55432/plant_tracker_load
 check:
 	npm run format:check
 	npm run lint
+	npm run typecheck
 	npm test
 	npm run build
 
