@@ -107,7 +107,7 @@ flowchart LR
 | `createZonedCalendar(timeZone)`       | готова реалізація `Calendar` для часового поясу                                                                                                         |
 | типи результатів                      | `TodayOverview`, `StatsOverview`, `DueItem`, `OverdueItem`, `PlantStats`                                                                                |
 
-- Реалізації портів у застосунку: `overview.repository.js` (сховище на Prisma) і `createZonedCalendar("Europe/Kyiv")`. З'єднує їх `app.js`.
+- Сховище `overview.repository.js` (Prisma) лежить у застосунку. Календар `createZonedCalendar` — реалізація за замовчуванням із бібліотеки, застосунок передає лише часовий пояс `"Europe/Kyiv"`. З'єднує їх `app.js`.
 - TypeScript працює без окремої компіляції: Node прибирає типи сам, esbuild і Vitest розуміють `.ts`. Типи перевіряє `tsc --noEmit` у суворому режимі (`strict`, `erasableSyntaxOnly`) в `make check`. Версія TypeScript — 6, бо dependency-cruiser 18 не читає `.ts` з TypeScript 7.0.
 
 ## Правила залежностей
