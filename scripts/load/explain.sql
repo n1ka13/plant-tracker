@@ -29,28 +29,79 @@ SELECT string_agg(id::text, ',' ORDER BY id) AS ids500 FROM "Plant" WHERE "userI
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT id, name FROM "User" WHERE id = 2500 LIMIT 1;
 
-\echo '== З11. Рослини користувача (2500)'
+\echo '== Було: рослини користувача (2500)'
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT * FROM "Plant" WHERE "userId" = 2500 ORDER BY id;
 
-\echo '== З12. Останні дати, 10 рослин (2010)'
+\echo '== Було: останні дати, 10 рослин (2010)'
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT "plantId", type, max(date) FROM "CareEvent"
 WHERE "plantId" IN (:ids10) GROUP BY "plantId", type;
 
-\echo '== З12. Останні дати, 100 рослин (2100)'
+\echo '== Було: останні дати, 100 рослин (2100)'
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT "plantId", type, max(date) FROM "CareEvent"
 WHERE "plantId" IN (:ids100) GROUP BY "plantId", type;
 
-\echo '== З12. Останні дати, 500 рослин (2500)'
+\echo '== Було: останні дати, 500 рослин (2500)'
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT "plantId", type, max(date) FROM "CareEvent"
 WHERE "plantId" IN (:ids500) GROUP BY "plantId", type;
 
-\echo '== З13. Відмітки за 30 днів, 500 рослин (2500)'
+\echo '== Було: відмітки за 30 днів, 500 рослин (2500)'
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT "plantId", type, count(*) FROM "CareEvent"
 WHERE "plantId" IN (:ids500)
   AND date BETWEEN DATE :'today' - 29 AND DATE :'today'
 GROUP BY "plantId", type;
+
+
+\echo '== З11. Огляд одним запитом, 10 рослин (2010)'
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.id, p.name, p."wateringIntervalDays", p."fertilizingIntervalDays", p."createdAt",
+  (SELECT max(e.date) FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'water') AS "lastWater",
+  (SELECT max(e.date) FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'fertilize') AS "lastFertilize"
+FROM "Plant" p
+WHERE p."userId" = 2010
+ORDER BY p.id;
+
+\echo '== З11. Огляд одним запитом, 100 рослин (2100)'
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.id, p.name, p."wateringIntervalDays", p."fertilizingIntervalDays", p."createdAt",
+  (SELECT max(e.date) FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'water') AS "lastWater",
+  (SELECT max(e.date) FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'fertilize') AS "lastFertilize"
+FROM "Plant" p
+WHERE p."userId" = 2100
+ORDER BY p.id;
+
+\echo '== З11. Огляд одним запитом, 500 рослин (2500)'
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.id, p.name, p."wateringIntervalDays", p."fertilizingIntervalDays", p."createdAt",
+  (SELECT max(e.date) FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'water') AS "lastWater",
+  (SELECT max(e.date) FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'fertilize') AS "lastFertilize"
+FROM "Plant" p
+WHERE p."userId" = 2500
+ORDER BY p.id;
+
+\echo '== З12. Статистика одним запитом, 500 рослин (2500)'
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.id, p.name, p."wateringIntervalDays", p."fertilizingIntervalDays", p."createdAt",
+  (SELECT max(e.date) FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'water') AS "lastWater",
+  (SELECT max(e.date) FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'fertilize') AS "lastFertilize",
+  (SELECT count(*)::int FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'water'
+      AND e.date BETWEEN DATE :'today' - 29 AND DATE :'today') AS "waterCount",
+  (SELECT count(*)::int FROM "CareEvent" e
+    WHERE e."plantId" = p.id AND e.type = 'fertilize'
+      AND e.date BETWEEN DATE :'today' - 29 AND DATE :'today') AS "fertilizeCount"
+FROM "Plant" p
+WHERE p."userId" = 2500
+ORDER BY p.id;
