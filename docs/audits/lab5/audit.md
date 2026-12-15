@@ -78,7 +78,7 @@
 ## 6. Бібліотека overview і DI
 
 - `packages/overview` (`@plant-tracker/overview`), TypeScript. Публічний контракт у `src/index.ts`: `createOverview({ store, calendar })`, порти `OverviewStore` і `Calendar`, `createZonedCalendar`, типи результатів (spec, розділ 3).
-- Реалізації портів лежать у застосунку: `overview.repository.js` (Prisma) і `createZonedCalendar("Europe/Kyiv")`. З'єднує їх `app.js`. Користувача бібліотека отримує параметром, контексту вона не бачить.
+- Сховище `overview.repository.js` (Prisma) лежить у застосунку. Календар `createZonedCalendar` — реалізація за замовчуванням із самої бібліотеки (системний годинник), застосунок лише передає часовий пояс `"Europe/Kyiv"`. З'єднує їх `app.js`. Користувача бібліотека отримує параметром, контексту вона не бачить.
 
 **Базовий модуль не знає про реалізації.** Це перевіряє `make audit` трьома правилами dependency-cruiser (spec, правила 9–11):
 
