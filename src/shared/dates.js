@@ -22,7 +22,3 @@ export function todayInKyiv() {
 export function addDays(date, days) {
   return new Date(parseDate(date) + days * dayInMs).toISOString().slice(0, 10);
 }
-
-export function daysBetween(from, to) {
-  return Math.round((parseDate(to) - parseDate(from)) / dayInMs);
-}

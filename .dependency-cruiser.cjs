@@ -54,9 +54,31 @@ module.exports = {
       from: { path: "^src/", pathNot: "^src/(server\\.js|db/)" },
       to: { path: "^src/db/" },
     },
+    {
+      name: "library-is-independent",
+      severity: "error",
+      from: { path: "^packages/overview/src/" },
+      to: { pathNot: "^packages/overview/src/" },
+    },
+    {
+      name: "only-app-imports-library",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/app\\.js$" },
+      to: { path: "^packages/" },
+    },
+    {
+      name: "library-only-through-entry",
+      severity: "error",
+      from: { path: "^src/" },
+      to: { path: "^packages/", pathNot: "^packages/overview/src/index\\.ts$" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules|^src/generated/" },
     moduleSystems: ["es6"],
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["import", "default"],
+    },
   },
 };

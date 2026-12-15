@@ -3,7 +3,7 @@
   "testRunner": "vitest",
   "vitest": { "configFile": "vitest.mutation.config.js" },
   "mutate": [
-    "src/modules/overview/overview.schedule.js",
+    "packages/overview/src/schedule.ts",
     "src/shared/dates.js",
     "src/modules/users/users.hook.js",
     "src/error-handler.js"

@@ -15,11 +15,11 @@ export default defineConfig({
   test: {
     coverage: {
       provider: "v8",
-      include: ["src/**/*.js"],
+      include: ["src/**/*.js", "packages/*/src/**/*.ts"],
       exclude: ["src/generated/**"],
       reporter: [["text", { skipFull: false }], "html"],
       thresholds: {
-        "src/modules/overview/overview.schedule.js": { branches: 100 },
+        "packages/overview/src/schedule.ts": { branches: 100 },
       },
     },
     projects: [

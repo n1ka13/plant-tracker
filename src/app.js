@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import Fastify, { LogController } from "fastify";
+import { createOverview, createZonedCalendar } from "@plant-tracker/overview";
 import { runWithContext } from "./shared/context.js";
 import { handleError } from "./error-handler.js";
 import { systemRoutes } from "./modules/system/system.routes.js";
@@ -42,7 +43,10 @@ export function buildApp({ version, loggers, db }) {
     plantsService,
   });
   const overviewService = createOverviewService({
-    overviewRepository: createOverviewRepository({ db }),
+    overview: createOverview({
+      store: createOverviewRepository({ db }),
+      calendar: createZonedCalendar("Europe/Kyiv"),
+    }),
   });
 
   const app = Fastify({

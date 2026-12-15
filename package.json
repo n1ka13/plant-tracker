@@ -12,12 +12,13 @@
     "lint": "eslint .",
     "test": "vitest run --project unit",
     "audit:unused": "depcheck",
-    "audit:modules": "depcruise src --config .dependency-cruiser.cjs",
+    "audit:modules": "depcruise src packages --config .dependency-cruiser.cjs",
     "prepare": "husky",
     "postinstall": "prisma generate",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@plant-tracker/overview": "^1.0.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@prisma/client-runtime-utils": "^7.10.1",
@@ -40,7 +41,7 @@
     "globals": "^17.15.0",
     "husky": "^9.1.7",
     "prettier": "^3.10.2",
-    "typescript": "^7.0.2",
+    "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
